@@ -24,7 +24,6 @@
 // OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "QsLogDestFile.h"
-#include <QtCore5Compat/QTextCodec>
 #include <QDateTime>
 #include <QtGlobal>
 #include <iostream>
