@@ -23,6 +23,10 @@
 #include "modbus.h"
 #include "modbus-private.h"
 
+/***Not part of libmodbus - added for QModMaster***/
+extern void busMonitorRawRequestData(uint8_t *msg, int msglength);
+extern void busMonitorRawResponseData(uint8_t *msg, int msglength);
+
 /* Internal use */
 #define MSG_LENGTH_UNDEFINED -1
 
@@ -471,7 +475,7 @@ int _modbus_receive_msg(modbus_t *ctx, uint8_t *msg, msg_type_t msg_type)
     if (ctx->debug)
         printf("\n");
 
-	//***Not part of libmodbus - added for QModMaster***//
+    //***Not part of libmodbus - added for QModMaster***//
     busMonitorRawResponseData(msg, msg_length);
 
     return ctx->backend->check_integrity(ctx, msg, msg_length);
