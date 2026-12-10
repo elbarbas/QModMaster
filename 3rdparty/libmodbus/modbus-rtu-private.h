@@ -1,7 +1,7 @@
 /*
- * Copyright © 2001-2011 Stéphane Raimbault <stephane.raimbault@gmail.com>
+ * Copyright © Stéphane Raimbault <stephane.raimbault@gmail.com>
  *
- * SPDX-License-Identifier: LGPL-2.1+
+ * SPDX-License-Identifier: LGPL-2.1-or-later
  */
 
 #ifndef MODBUS_RTU_PRIVATE_H
@@ -16,14 +16,21 @@
 #if defined(_WIN32)
 #include <windows.h>
 #else
+#if defined(HAVE_STRUCT_TERMIOS2)
+/* Prevent duplicate definitions of "struct termios"
+ * when including <asm/termbits.h> and <termios.h>. */
+#define termios
+#include <asm/termbits.h>
+#undef termios
+#endif
 #include <termios.h>
 #endif
 
-#define _MODBUS_RTU_HEADER_LENGTH      1
-#define _MODBUS_RTU_PRESET_REQ_LENGTH  6
-#define _MODBUS_RTU_PRESET_RSP_LENGTH  2
+#define _MODBUS_RTU_HEADER_LENGTH     1
+#define _MODBUS_RTU_PRESET_REQ_LENGTH 6
+#define _MODBUS_RTU_PRESET_RSP_LENGTH 2
 
-#define _MODBUS_RTU_CHECKSUM_LENGTH    2
+#define _MODBUS_RTU_CHECKSUM_LENGTH 2
 
 #if defined(_WIN32)
 #if !defined(ENOTSUP)
@@ -32,6 +39,7 @@
 
 /* WIN32: struct containing serial handle and a receive buffer */
 #define PY_BUF_SIZE 512
+
 struct win32_ser {
     /* File handle */
     HANDLE fd;
@@ -56,6 +64,9 @@ typedef struct _modbus_rtu {
 #if defined(_WIN32)
     struct win32_ser w_ser;
     DCB old_dcb;
+#elif defined(HAVE_STRUCT_TERMIOS2)
+    /* Save old termios settings */
+    struct termios2 old_tios;
 #else
     /* Save old termios settings */
     struct termios old_tios;
@@ -68,7 +79,7 @@ typedef struct _modbus_rtu {
     int rts;
     int rts_delay;
     int onebyte_time;
-    void (*set_rts) (modbus_t *ctx, int on);
+    void (*set_rts)(modbus_t *ctx, int on);
 #endif
     /* To handle many slaves on the same link */
     int confirmation_to_ignore;
