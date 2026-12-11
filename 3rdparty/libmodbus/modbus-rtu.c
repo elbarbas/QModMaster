@@ -516,9 +516,6 @@ static int _modbus_rtu_connect(modbus_t *ctx)
     /* Don't want errors to be blocking */
     dcb.fAbortOnError = FALSE;
 
-	//***Not part of libmodbus - added for QModMaster***//
-    dcb.fRtsControl = ctx_rtu->rts;
-	
     /* Setup port */
     if (!SetCommState(ctx_rtu->w_ser.fd, &dcb)) {
         if (ctx->debug) {
@@ -1299,7 +1296,7 @@ const modbus_backend_t _modbus_rtu_backend = {
 // clang-format on
 
 modbus_t *
-modbus_new_rtu(const char *device, int baud, char parity, int data_bit, int stop_bit, int rts)
+modbus_new_rtu(const char *device, int baud, char parity, int data_bit, int stop_bit)
 {
     modbus_t *ctx;
     modbus_rtu_t *ctx_rtu;
@@ -1394,11 +1391,6 @@ modbus_new_rtu(const char *device, int baud, char parity, int data_bit, int stop
 
     /* The delay before and after transmission when toggling the RTS pin */
     ctx_rtu->rts_delay = ctx_rtu->onebyte_time;
-#endif
-
-//***Not part of libmodbus - added for QModMaster***//
-#if defined(_WIN32)
-    ctx_rtu->rts = rts;
 #endif
 
     ctx_rtu->confirmation_to_ignore = FALSE;

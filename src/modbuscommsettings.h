@@ -27,8 +27,6 @@ public:
     void setStopBits(QString stopBits);
     QString parity();
     void setParity(QString parity);
-    QString RTS();
-    void setRTS(QString RTS);
     //Var
     QString  maxNoOfLines();
     void setMaxNoOfLines(QString maxNoOfLines);
@@ -76,7 +74,6 @@ private:
     QString m_dataBits;
     QString m_stopBits;
     QString m_parity;
-    QString m_RTS;
     //Var
     QString m_maxNoOfLines;
     QString m_baseAddr;

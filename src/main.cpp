@@ -2,15 +2,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <QDir>
-#include <QTranslator>
 
 #include "QsLog.h"
 #include "QsLogDest.h"
 #include "mainwindow.h"
 #include "modbusadapter.h"
 #include "modbuscommsettings.h"
-
-QTranslator *Translator;
 
 //Logging Levels
 //TraceLevel : 0
@@ -33,9 +30,6 @@ int main(int argc, char *argv[])
     //application startup
     QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
     QApplication app(argc, argv);
-    Translator = new QTranslator;
-    Translator->load(":/translations/" + QCoreApplication::applicationName() + "_" + QLocale::system().name());
-    app.installTranslator(Translator);
 
     //init the logging mechanism
     QsLogging::Logger& logger = QsLogging::Logger::instance();

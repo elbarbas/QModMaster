@@ -39,7 +39,7 @@ ModbusAdapter::~ModbusAdapter()
     free(dest16);
 }
 
-void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int dataBits, int stopBits, int RTS, int timeOut)
+void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int dataBits, int stopBits, int timeOut)
 {
     //Modbus RTU connect
     QString line;
@@ -47,7 +47,7 @@ void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int d
 
     QLOG_INFO()<<  "Modbus Connect RTU";
 
-    m_modbus = modbus_new_rtu(port.toLatin1().constData(),baud,parity.toLatin1(),dataBits,stopBits,RTS);
+    m_modbus = modbus_new_rtu(port.toLatin1().constData(),baud,parity.toLatin1(),dataBits,stopBits);
     line = "Connecting to Serial Port [" + port + "]...";
     QLOG_TRACE() <<  line;
 

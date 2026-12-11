@@ -97,19 +97,6 @@ qt_add_resources(qModMaster "icons"
     FILES
         ${icons_resource_files}
 )
-set(translations_resource_files
-    "translations/qModMaster_zh_CN.qm"
-    "translations/qModMaster_zh_TW.qm"
-)
-
-qt_add_resources(qModMaster "translations"
-    PREFIX
-        "/translations"
-    BASE
-        "translations"
-    FILES
-        ${translations_resource_files}
-)
 
 target_link_libraries(qModMaster PRIVATE
     Qt::Core

@@ -114,16 +114,6 @@ void ModbusCommSettings::setParity(QString parity)
     m_parity = parity;
 }
 
-QString  ModbusCommSettings::RTS()
-{
-    return m_RTS;
-}
-
-void ModbusCommSettings::setRTS(QString RTS)
-{
-    m_RTS = RTS;
-}
-
 QString  ModbusCommSettings::maxNoOfLines()
 {
     return m_maxNoOfLines;
@@ -332,15 +322,6 @@ void ModbusCommSettings::load(QSettings *s)
     else
         m_parity = s->value("RTU/Parity").toString();
 
-    if (s->value("RTU/RTS").isNull())
-        #ifdef Q_OS_WIN32
-            m_RTS = "Disable";
-        #else
-            m_RTS = "None";
-        #endif
-    else
-        m_RTS = s->value("RTU/RTS").toString();
-
     if (s->value("Var/MaxNoOfLines").toInt() == 0 ||
             s->value("Var/MaxNoOfLines").isNull())
         m_maxNoOfLines = "60";
@@ -426,7 +407,6 @@ void ModbusCommSettings::save(QSettings *s)
     s->setValue("RTU/DataBits",m_dataBits);
     s->setValue("RTU/StopBits",m_stopBits);
     s->setValue("RTU/Parity",m_parity);
-    s->setValue("RTU/RTS",m_RTS);
     s->setValue("Var/MaxNoOfLines",m_maxNoOfLines);
     s->setValue("Var/BaseAddr",m_baseAddr);
     s->setValue("Var/TimeOut",m_timeOut);

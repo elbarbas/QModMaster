@@ -78,7 +78,6 @@ private slots:
     void modbusScanCycle(bool value);
     void modbusRequest();
     void refreshView();
-    void changeLanguage();
     void openModbusManual();
     void loadSession();
     void saveSession();

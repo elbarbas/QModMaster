@@ -2,7 +2,7 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QUrl>
-#include <QTranslator>
+#include <QMainWindow>
 #include <QMessageBox>
 #include <QFileDialog>
 
@@ -66,9 +66,6 @@ MainWindow::MainWindow(QWidget *parent, ModbusAdapter *adapter, ModbusCommSettin
     connect(ui->actionOpenLogFile,SIGNAL(triggered()),this,SLOT(openLogFile()));
     connect(ui->actionHeaders,SIGNAL(triggered(bool)),this,SLOT(showHeaders(bool)));
     connect(ui->actionModbus_Manual,SIGNAL(triggered()),this,SLOT(openModbusManual()));
-    //connect(ui->actionEnglish_en_US,SIGNAL(triggered()),this,SLOT(changeLanguage()));
-    //connect(ui->actionSimplified_Chinese_zh_CN,SIGNAL(triggered()),this,SLOT(changeLanguage()));
-    //connect(ui->actionTraditional_Chinese_zh_TW,SIGNAL(triggered()),this,SLOT(changeLanguage()));
     connect(ui->actionLoad_Session,SIGNAL(triggered(bool)),this,SLOT(loadSession()));
     connect(ui->actionSave_Session,SIGNAL(triggered(bool)),this,SLOT(saveSession()));
     connect(m_dlgSettings, SIGNAL(changedEndianess(int)),this,SLOT(changedEndianess(int)));
@@ -726,7 +723,6 @@ void MainWindow::modbusConnect(bool connect)
                                         EUtils::parity(m_modbusCommSettings->parity()),
                                         m_modbusCommSettings->dataBits().toInt(),
                                         m_modbusCommSettings->stopBits().toInt(),
-                                        m_modbusCommSettings->RTS().toInt(),
                                         m_modbusCommSettings->timeOut().toInt()
                                         );
         }
@@ -841,20 +837,9 @@ void MainWindow::hideInfoBar()
 
 void MainWindow::changeEvent(QEvent* event)
 {
-    if(event->type() == QEvent::LanguageChange)
-    {
-        ui->retranslateUi(this);
-    }
     QMainWindow::changeEvent(event);
 }
 
-void MainWindow::changeLanguage()
-{
-    // Not Used
 
-    extern QTranslator *Translator;
-    QCoreApplication::removeTranslator(Translator);
-    Translator->load(":/translations/" + QCoreApplication::applicationName() + sender()->objectName().right(6));
-    QCoreApplication::installTranslator(Translator);
-}
+
 

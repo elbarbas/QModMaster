@@ -17,7 +17,7 @@ public:
      void busMonitorRequestData(uint8_t * data,int dataLen);
      void busMonitorResponseData(uint8_t * data,int dataLen);
 
-     void modbusConnectRTU(QString port, int baud, QChar parity, int dataBits, int stopBits, int RTS, int timeOut=1);
+     void modbusConnectRTU(QString port, int baud, QChar parity, int dataBits, int stopBits, int timeOut=1);
      void modbusConnectTCP(QString ip, int port, int timeOut=1);
      void modbusDisConnect();
      RegistersModel *regModel;

@@ -622,42 +622,6 @@
     <string>Reset Counters</string>
    </property>
   </action>
-  <action name="actionSimplified_Chinese_zh_CN">
-   <property name="icon">
-    <iconset resource="../icons/icons.qrc">
-     <normaloff>:/icons/China-flag-16.png</normaloff>:/icons/China-flag-16.png</iconset>
-   </property>
-   <property name="text">
-    <string notr="true">简体中文 (zh_CN)</string>
-   </property>
-   <property name="iconText">
-    <string notr="true">简体中文 (zh_CN)</string>
-   </property>
-   <property name="toolTip">
-    <string notr="true">简体中文 (zh_CN)</string>
-   </property>
-   <property name="visible">
-    <bool>false</bool>
-   </property>
-  </action>
-  <action name="actionTraditional_Chinese_zh_TW">
-   <property name="icon">
-    <iconset resource="../icons/icons.qrc">
-     <normaloff>:/icons/Taiwan-flag-16.png</normaloff>:/icons/Taiwan-flag-16.png</iconset>
-   </property>
-   <property name="text">
-    <string notr="true">繁體中文 (zh_TW)</string>
-   </property>
-   <property name="iconText">
-    <string notr="true">繁體中文 (zh_TW)</string>
-   </property>
-   <property name="toolTip">
-    <string notr="true">繁體中文 (zh_TW)</string>
-   </property>
-   <property name="visible">
-    <bool>false</bool>
-   </property>
-  </action>
   <action name="actionEnglish_en_US">
    <property name="icon">
     <iconset resource="../icons/icons.qrc">

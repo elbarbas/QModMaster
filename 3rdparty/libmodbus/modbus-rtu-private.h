@@ -74,8 +74,7 @@ typedef struct _modbus_rtu {
 #if HAVE_DECL_TIOCSRS485
     int serial_mode;
 #endif
-//***Not part of libmodbus - added for QModMaster***//
-#if defined(_WIN32) || HAVE_DECL_TIOCM_RTS
+#if HAVE_DECL_TIOCM_RTS
     int rts;
     int rts_delay;
     int onebyte_time;
