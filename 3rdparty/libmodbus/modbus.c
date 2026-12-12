@@ -94,6 +94,18 @@ void _error_print(modbus_t *ctx, const char *context)
     }
 }
 
+static void _notify_observer(modbus_t *ctx,
+                             modbus_direction_t direction,
+                             const uint8_t *msg,
+                             int msg_length)
+{
+    if (ctx->observe_cb) {
+        int saved_errno = errno;
+        ctx->observe_cb(ctx->observe_user_data, ctx, direction, msg, msg_length);
+        errno = saved_errno;
+    }
+}
+
 static void _sleep_response_timeout(modbus_t *ctx)
 {
     /* Response timeout is always positive */
@@ -177,6 +189,8 @@ static int send_msg(modbus_t *ctx, uint8_t *msg, int msg_length)
             printf("[%.2X]", msg[i]);
         printf("\n");
     }
+
+    _notify_observer(ctx, MODBUS_DIR_TX, msg, msg_length);
 
     /* In recovery mode, the write command will be issued until to be
        successful! Disabled by default. */
@@ -541,6 +555,8 @@ int _modbus_receive_msg(modbus_t *ctx, uint8_t *msg, msg_type_t msg_type)
 
     if (ctx->debug)
         printf("\n");
+
+    _notify_observer(ctx, MODBUS_DIR_RX, msg, msg_length);
 
     return ctx->backend->check_integrity(ctx, msg, msg_length);
 }
@@ -1984,6 +2000,8 @@ void _modbus_init_common(modbus_t *ctx)
     ctx->debug = FALSE;
     ctx->error_recovery = MODBUS_ERROR_RECOVERY_NONE;
     ctx->quirks = MODBUS_QUIRK_NONE;
+    ctx->observe_cb = NULL;
+    ctx->observe_user_data = NULL;
 
     ctx->response_timeout.tv_sec = 0;
     ctx->response_timeout.tv_usec = _RESPONSE_TIMEOUT;
@@ -2196,6 +2214,18 @@ int modbus_set_debug(modbus_t *ctx, int flag)
     }
 
     ctx->debug = flag;
+    return 0;
+}
+
+int modbus_set_observe_callback(modbus_t *ctx, modbus_observe_fn cb, void *user_data)
+{
+    if (ctx == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    ctx->observe_cb = cb;
+    ctx->observe_user_data = user_data;
     return 0;
 }
 

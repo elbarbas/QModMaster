@@ -188,6 +188,17 @@ typedef enum {
     MODBUS_QUIRK_ALL = 0xFF
 } modbus_quirks;
 
+typedef enum {
+    MODBUS_DIR_TX = 0,
+    MODBUS_DIR_RX
+} modbus_direction_t;
+
+typedef void (*modbus_observe_fn)(void *user_data,
+                                  modbus_t *ctx,
+                                  modbus_direction_t direction,
+                                  const uint8_t *msg,
+                                  int msg_length);
+
 MODBUS_API int modbus_set_slave(modbus_t *ctx, int slave);
 MODBUS_API int modbus_get_slave(modbus_t *ctx);
 MODBUS_API int modbus_set_error_recovery(modbus_t *ctx,
@@ -218,6 +229,10 @@ MODBUS_API void modbus_free(modbus_t *ctx);
 
 MODBUS_API int modbus_flush(modbus_t *ctx);
 MODBUS_API int modbus_set_debug(modbus_t *ctx, int flag);
+
+MODBUS_API int modbus_set_observe_callback(modbus_t *ctx,
+                                           modbus_observe_fn cb,
+                                           void *user_data);
 
 MODBUS_API const char *modbus_strerror(int errnum);
 

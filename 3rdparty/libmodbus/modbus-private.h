@@ -101,6 +101,8 @@ struct _modbus {
     int debug;
     int error_recovery;
     int quirks;
+    modbus_observe_fn observe_cb;
+    void *observe_user_data;
     struct timeval response_timeout;
     struct timeval byte_timeout;
     struct timeval indication_timeout;

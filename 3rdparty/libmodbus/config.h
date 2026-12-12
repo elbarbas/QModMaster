@@ -30,10 +30,6 @@
 #define HAVE_SOCKET             1
 #define HAVE_STRERROR           1
 
-/* strlcpy is built‑in on some Linux libcs and on modern glibc.
- * On Windows it is never present.  Setting it to 0 makes libmodbus
- * provide its own implementation, which is safe on all platforms. */
-#define HAVE_STRLCPY            0
 
 /* ---- Windows‑specific ------------------------------------------------ */
 #ifdef _WIN32
