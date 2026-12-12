@@ -6,6 +6,7 @@ RawDataModel::RawDataModel(QObject *parent) :
     QObject(parent)
 {
     model = new  QStringListModel(this);
+    m_maxNoOfLines = 0;
     m_addLinesEnabled = false;
 }
 
@@ -16,10 +17,16 @@ void RawDataModel::addLine(QString line)
 
     QLOG_TRACE() <<  "Raw Data Model Line = " << line << " , No of lines = " << m_rawData.length();
 
-    if (m_rawData.length() == m_maxNoOfLines)
+    if (m_maxNoOfLines > 0 && m_rawData.length() >= m_maxNoOfLines)
+    {
         m_rawData.removeFirst();
+        model->removeRow(0);
+    }
+
+    const int row = m_rawData.length();
     m_rawData.append(line);
-    model->setStringList(m_rawData);
+    model->insertRow(row);
+    model->setData(model->index(row), line);
 
 }
 

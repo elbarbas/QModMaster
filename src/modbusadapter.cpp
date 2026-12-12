@@ -6,13 +6,28 @@
 #include "QsLog.h"
 #include <errno.h>
 
-ModbusAdapter *m_instance;
+namespace {
+
+void busMonitorTrampoline(void *userData, modbus_t *ctx, modbus_direction_t direction,
+                          const uint8_t *msg, int msgLength)
+{
+    Q_UNUSED(ctx)
+    auto *adapter = static_cast<ModbusAdapter *>(userData);
+    if (adapter == nullptr)
+        return;
+
+    if (direction == MODBUS_DIR_TX)
+        adapter->busMonitorRequestData(msg, msgLength);
+    else
+        adapter->busMonitorResponseData(msg, msgLength);
+}
+
+} // namespace
 
 ModbusAdapter::ModbusAdapter(QObject *parent) :
     QObject(parent),
     m_modbus(NULL)
 {
-    m_instance = this;
     regModel=new RegistersModel(this);
     rawModel=new RawDataModel(this);
     m_connected = false;
@@ -35,6 +50,8 @@ ModbusAdapter::ModbusAdapter(QObject *parent) :
 
 ModbusAdapter::~ModbusAdapter()
 {
+    if (m_modbus != NULL)
+        modbus_set_observe_callback(m_modbus, NULL, NULL);
     free(dest);
     free(dest16);
 }
@@ -65,12 +82,14 @@ void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int d
     }
     else if(m_modbus && modbus_set_slave(m_modbus, m_slave) == -1){
         modbus_free(m_modbus);
+        m_modbus = NULL;
         mainWin->showUpInfoBar(tr("Invalid slave ID."), InfoBar::Error);
         QLOG_ERROR()<<  "Connection failed. Invalid slave ID";
         return;
     }
     else if(m_modbus && modbus_connect(m_modbus) == -1) {
         modbus_free(m_modbus);
+        m_modbus = NULL;
         mainWin->showUpInfoBar(tr("Connection failed\nCould not connect to serial port."), InfoBar::Error);
         QLOG_ERROR()<<  "Connection failed. Could not connect to serial port";
         m_connected = false;
@@ -81,6 +100,7 @@ void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int d
         modbus_set_error_recovery(m_modbus, MODBUS_ERROR_RECOVERY_PROTOCOL);
         //response_timeout;
         modbus_set_response_timeout(m_modbus, timeOut, 0);
+        modbus_set_observe_callback(m_modbus, &busMonitorTrampoline, this);
         m_connected = true;
         line += "OK";
         mainWin->hideInfoBar();
@@ -132,6 +152,7 @@ void ModbusAdapter::modbusConnectTCP(QString ip, int port, int timeOut)
     }
     else if(m_modbus && modbus_connect(m_modbus) == -1) {
         modbus_free(m_modbus);
+        m_modbus = NULL;
         mainWin->showUpInfoBar(tr("Connection failed\nCould not connect to TCP port."), InfoBar::Error);
         QLOG_ERROR()<<  "Connection to IP : " << ip << ":" << port << "...failed. Could not connect to TCP port";
         m_connected = false;
@@ -142,6 +163,7 @@ void ModbusAdapter::modbusConnectTCP(QString ip, int port, int timeOut)
         modbus_set_error_recovery(m_modbus, MODBUS_ERROR_RECOVERY_PROTOCOL);
         //response_timeout;
         modbus_set_response_timeout(m_modbus, timeOut, 0);
+        modbus_set_observe_callback(m_modbus, &busMonitorTrampoline, this);
         m_connected = true;
         line += " OK";
         mainWin->hideInfoBar();
@@ -164,6 +186,7 @@ void ModbusAdapter::modbusDisConnect()
     QLOG_INFO()<<  "Modbus disconnected";
 
     if(m_modbus) {
+        modbus_set_observe_callback(m_modbus, NULL, NULL);
         if (m_connected){
             modbus_close(m_modbus);
             modbus_free(m_modbus);
@@ -415,42 +438,54 @@ void ModbusAdapter::modbusWriteData(int slave, int functionCode, int startAddres
 
 }
 
-void ModbusAdapter::busMonitorRequestData(uint8_t * data, int dataLen)
+void ModbusAdapter::busMonitorRequestData(const uint8_t * data, int dataLen)
 {
 
     //Request Raw data from port - Update raw data model
 
-    QString line;
+    m_transactionIsPending = true;
 
+    if (!rawModel->isAddLinesEnabled())
+        return;
+
+    QString line;
+    line.reserve(dataLen * 4);
+
+    char byteStr[8];
     for(int i = 0; i < dataLen; ++i ) {
-        line += QString().asprintf( "%.2x  ", data[i] );
+        snprintf(byteStr, sizeof(byteStr), "%.2X  ", data[i]);
+        line += byteStr;
     }
 
     QLOG_INFO() << "Tx Data : " << line;
-    line = EUtils::TxTimeStamp(m_ModBusMode) + " - " + line.toUpper();
+    line = EUtils::TxTimeStamp(m_ModBusMode) + " - " + line;
 
     rawModel->addLine(line);
 
-    m_transactionIsPending = true;
-
 }
-void ModbusAdapter::busMonitorResponseData(uint8_t * data, int dataLen)
+void ModbusAdapter::busMonitorResponseData(const uint8_t * data, int dataLen)
 {
 
     //Response Raw data from port - Update raw data model
 
-    QString line;
+    m_transactionIsPending = false;
 
+    if (!rawModel->isAddLinesEnabled())
+        return;
+
+    QString line;
+    line.reserve(dataLen * 4);
+
+    char byteStr[8];
     for(int i = 0; i < dataLen; ++i ) {
-        line += QString().asprintf( "%.2x  ", data[i] );
+        snprintf(byteStr, sizeof(byteStr), "%.2X  ", data[i]);
+        line += byteStr;
     }
 
     QLOG_INFO() << "Rx Data : " << line;
-    line = EUtils::RxTimeStamp(m_ModBusMode) + " - " + line.toUpper();
+    line = EUtils::RxTimeStamp(m_ModBusMode) + " - " + line;
 
     rawModel->addLine(line);
-
-    m_transactionIsPending = false;
 
 }
 
@@ -561,20 +596,5 @@ QString ModbusAdapter::stripIP(QString ip)
 void ModbusAdapter::setReadOutputsBeforeWrite(bool readOutputsBeforeWrite){
 
     m_readOutputsBeforeWrite = readOutputsBeforeWrite;
-
-}
-
-
-extern "C" {
-
-void busMonitorRawResponseData(uint8_t * data, int dataLen)
-{
-        m_instance->busMonitorResponseData(data, dataLen);
-}
-
-void busMonitorRawRequestData(uint8_t * data, int dataLen)
-{
-        m_instance->busMonitorRequestData(data, dataLen);
-}
 
 }

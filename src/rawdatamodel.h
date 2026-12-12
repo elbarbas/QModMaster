@@ -13,6 +13,7 @@ public:
     QStringListModel *model;
     void addLine(QString line);
     void enableAddLines(bool en);
+    bool isAddLinesEnabled() const { return m_addLinesEnabled; }
     void clear();
     void setMaxNoOfLines(int noOfLines);
     int maxNoOfLines() { return m_maxNoOfLines; }

@@ -11,6 +11,38 @@ find_package(Qt6 OPTIONAL_COMPONENTS Widgets)
 
 qt_standard_project_setup()
 
+# Apply the QModMaster libmodbus observer-callback patch to a build-directory
+# copy, keeping the vendored sources in 3rdparty/libmodbus pristine.
+set(LIBMODBUS_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/libmodbus)
+set(LIBMODBUS_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/patches/libmodbus-observe.patch)
+set(LIBMODBUS_PATCHED_DIR ${CMAKE_CURRENT_BINARY_DIR}/libmodbus)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LIBMODBUS_PATCH})
+
+file(REMOVE_RECURSE ${LIBMODBUS_PATCHED_DIR})
+file(COPY ${LIBMODBUS_SRC_DIR}/ DESTINATION ${LIBMODBUS_PATCHED_DIR}/)
+
+find_program(LIBMODBUS_PATCH_EXE NAMES patch git)
+if(NOT LIBMODBUS_PATCH_EXE)
+    message(FATAL_ERROR "patch or git is required to apply ${LIBMODBUS_PATCH}")
+endif()
+if(LIBMODBUS_PATCH_EXE MATCHES "patch$")
+    set(_libmodbus_patch_cmd ${LIBMODBUS_PATCH_EXE} -p1 -i ${LIBMODBUS_PATCH})
+else()
+    set(_libmodbus_patch_cmd ${LIBMODBUS_PATCH_EXE} apply ${LIBMODBUS_PATCH})
+endif()
+execute_process(COMMAND ${_libmodbus_patch_cmd}
+    WORKING_DIRECTORY ${LIBMODBUS_PATCHED_DIR}
+    RESULT_VARIABLE _libmodbus_patch_result
+    OUTPUT_VARIABLE _libmodbus_patch_out
+    ERROR_VARIABLE _libmodbus_patch_err)
+if(NOT _libmodbus_patch_result EQUAL 0)
+    message(FATAL_ERROR "Failed to apply libmodbus observer patch:\n${_libmodbus_patch_out}\n${_libmodbus_patch_err}")
+endif()
+unset(_libmodbus_patch_cmd)
+unset(_libmodbus_patch_result)
+unset(_libmodbus_patch_out)
+unset(_libmodbus_patch_err)
+
 qt_add_executable(qModMaster WIN32 MACOSX_BUNDLE
     3rdparty/QsLog/QsLog.cpp 3rdparty/QsLog/QsLog.h
     3rdparty/QsLog/QsLogDest.cpp 3rdparty/QsLog/QsLogDest.h
@@ -18,10 +50,10 @@ qt_add_executable(qModMaster WIN32 MACOSX_BUNDLE
     3rdparty/QsLog/QsLogDestFile.cpp 3rdparty/QsLog/QsLogDestFile.h
     3rdparty/QsLog/QsLogDisableForThisFile.h
     3rdparty/QsLog/QsLogLevel.h
-    3rdparty/libmodbus/modbus.c 3rdparty/libmodbus/modbus.h
-    3rdparty/libmodbus/modbus-data.c
-    3rdparty/libmodbus/modbus-rtu.c
-    3rdparty/libmodbus/modbus-tcp.c
+    ${LIBMODBUS_PATCHED_DIR}/modbus.c ${LIBMODBUS_PATCHED_DIR}/modbus.h
+    ${LIBMODBUS_PATCHED_DIR}/modbus-data.c
+    ${LIBMODBUS_PATCHED_DIR}/modbus-rtu.c
+    ${LIBMODBUS_PATCHED_DIR}/modbus-tcp.c
     forms/about.cpp forms/about.h forms/about.ui
     forms/busmonitor.cpp forms/busmonitor.h forms/busmonitor.ui
     src/mainwindow.ui
@@ -42,7 +74,7 @@ qt_add_executable(qModMaster WIN32 MACOSX_BUNDLE
 )
 target_include_directories(qModMaster PRIVATE
     3rdparty/QsLog
-    3rdparty/libmodbus
+    ${LIBMODBUS_PATCHED_DIR}
 )
 
 target_compile_definitions(qModMaster PRIVATE
