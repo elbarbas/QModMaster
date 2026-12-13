@@ -139,54 +139,45 @@ QModelIndex prev;
     }
 
 
-    if (ui->actionSxS->isChecked()) { //Side by Side Tx - Rx packests
-        if (selected.data().canConvert(QVariant::String)) {
-                QString val = selected.data().value<QString>();
-                qDebug()<<  "BusMonitor : selectedRow - " << val;
-                if (val.indexOf("Sys") > -1)
-                    parseSysMsg(val, ui->txtADU1);
-                else if (val.indexOf("Tx") > -1){
-                    parseTxMsg(val, ui->txtADU1);
-                   if (currRow < rowCount - 1){
-                        next = ui->lstRawData->model()->index(currRow + 1, 0);
-                        QString valNext = next.data().value<QString>();
-                        if (valNext.indexOf("Rx") > -1)
-                           parseRxMsg(valNext, ui->txtADU2);
-                   }
-                   else {
-                        ui->txtADU2->setPlainText("-");
-                   }
-                }
-                else if (val.indexOf("Rx") > -1){
-                    parseRxMsg(val, ui->txtADU2);
-                    if (currRow > 0){
-                         prev = ui->lstRawData->model()->index(currRow - 1, 0);
-                         QString valPrev = prev.data().value<QString>();
-                         if (valPrev.indexOf("Tx") > -1)
-                            parseTxMsg(valPrev, ui->txtADU1);
-                    }
-                    else {
-                         ui->txtADU1->setPlainText("-");
-                    }
-                }
-                else
-                    ui->txtADU1->setPlainText("Type : Unknown Message");
+    bool sxS = ui->actionSxS->isChecked(); // Side by Side Tx - Rx packets
+
+    QVariant data = selected.data();
+    if (!data.canConvert<QString>())
+        return;
+
+    QString val = data.value<QString>();
+    qDebug()<<  "BusMonitor : selectedRow - " << val;
+
+    if (val.indexOf("Sys") > -1)
+        parseSysMsg(val, ui->txtADU1);
+    else if (val.indexOf("Tx") > -1) {
+        parseTxMsg(val, ui->txtADU1);
+        if (sxS) {
+            if (currRow < rowCount - 1){
+                next = ui->lstRawData->model()->index(currRow + 1, 0);
+                QString valNext = next.data().value<QString>();
+                if (valNext.indexOf("Rx") > -1)
+                   parseRxMsg(valNext, ui->txtADU2);
+            }
+            else {
+                 ui->txtADU2->setPlainText("-");
+            }
         }
     }
-    else {
-        if (selected.data().canConvert(QVariant::String)) {
-                QString val = selected.data().value<QString>();
-                qDebug()<<  "BusMonitor : selectedRow - " << val;
-                if (val.indexOf("Sys") > -1)
-                    parseSysMsg(val, ui->txtADU1);
-                else if (val.indexOf("Tx") > -1)
-                    parseTxMsg(val, ui->txtADU1);
-                else if (val.indexOf("Rx") > -1)
-                    parseRxMsg(val, ui->txtADU1);
-                else
-                    ui->txtADU1->setPlainText("Type : Unknown Message");
+    else if (val.indexOf("Rx") > -1){
+        parseRxMsg(val, sxS ? ui->txtADU2 : ui->txtADU1);
+        if (sxS && currRow > 0){
+             prev = ui->lstRawData->model()->index(currRow - 1, 0);
+             QString valPrev = prev.data().value<QString>();
+             if (valPrev.indexOf("Tx") > -1)
+                parseTxMsg(valPrev, ui->txtADU1);
+        }
+        else if (sxS) {
+             ui->txtADU1->setPlainText("-");
         }
     }
+    else
+        ui->txtADU1->setPlainText("Type : Unknown Message");
 }
 
 void BusMonitor::parseTxMsg(QString msg, QPlainTextEdit* txtADU)

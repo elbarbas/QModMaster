@@ -41,6 +41,7 @@ private slots:
     void execCmd();
     void clear();
     void pingData();
+    void pingFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
 };
 

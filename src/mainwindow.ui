@@ -31,11 +31,9 @@
   </property>
   <widget class="QWidget" name="centralWidget">
    <layout class="QVBoxLayout" name="verticalLayout">
-    <item>
-     <widget class="InfoBar" name="infobar">
-      <layout class="QHBoxLayout" name="horizontalLayout_2"/>
-     </widget>
-    </item>
+     <item>
+      <widget class="InfoBar" name="infobar"/>
+     </item>
     <item>
      <widget class="QFrame" name="frame_1">
       <property name="minimumSize">

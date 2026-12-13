@@ -27,6 +27,7 @@
 #include "QsLogDestConsole.h"
 #include "QsLogDestFile.h"
 #include <QString>
+#include <memory>
 
 namespace QsLogging
 {
@@ -36,11 +37,11 @@ DestinationPtr DestinationFactory::MakeFileDestination(const QString& filePath, 
                                                        qint64 sizeInBytesToRotateAfter, int oldLogsToKeep)
 {
     if (enableRotation) {
-        QScopedPointer<SizeRotationStrategy> logRotation(new SizeRotationStrategy);
+        std::unique_ptr<SizeRotationStrategy> logRotation(new SizeRotationStrategy);
         logRotation->setMaximumSizeInBytes(sizeInBytesToRotateAfter);
         logRotation->setBackupCount(oldLogsToKeep);
 
-        return DestinationPtr(new FileDestination(filePath, RotationStrategyPtr(logRotation.take())));
+        return DestinationPtr(new FileDestination(filePath, RotationStrategyPtr(logRotation.release())));
     }
 
     return DestinationPtr(new FileDestination(filePath, RotationStrategyPtr(new NullRotationStrategy)));

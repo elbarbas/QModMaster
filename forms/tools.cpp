@@ -30,6 +30,7 @@ Tools::Tools(QWidget *parent, ModbusAdapter *adapter, ModbusCommSettings *settin
     connect(ui->actionExit,SIGNAL(triggered()),this,SLOT(exit()));
     connect(&m_pingProc,SIGNAL(readyReadStandardOutput()),this,SLOT(pingData()));
     connect(&m_pingProc,SIGNAL(readyReadStandardError()),this,SLOT(pingData()));
+    connect(&m_pingProc,SIGNAL(finished(int,QProcess::ExitStatus)),this,SLOT(pingFinished(int,QProcess::ExitStatus)));
 
 }
 
@@ -136,20 +137,26 @@ void Tools::diagnosticsProc()
 void Tools::pingProc()
 {
 
-    qApp->processEvents();
-    m_pingProc.start("ping", QStringList() << ipConv(m_modbusCommSettings->slaveIP()));
-    if (m_pingProc.waitForFinished(5000)){
-            //just wait -> execute button is pressed
-    }
+    if (m_pingProc.state() == QProcess::Running)
+        return;
+
+    m_pingProc.start("ping", QStringList() << "-c" << "4"
+                                           << ipConv(m_modbusCommSettings->slaveIP()));
+}
+
+void Tools::pingFinished(int exitCode, QProcess::ExitStatus exitStatus)
+{
+    Q_UNUSED(exitCode)
+    Q_UNUSED(exitStatus)
+    ui->txtOutput->insertPlainText(m_pingProc.readAllStandardOutput());
+    ui->txtOutput->insertPlainText(QString("Ping finished (exit code: %1)\n").arg(exitCode));
 }
 
 void Tools::pingData()
 {
 
-    qApp->processEvents();
     ui->txtOutput->moveCursor(QTextCursor::End);
     ui->txtOutput->insertPlainText(m_pingProc.readAll());
-
 }
 
 void Tools::portProc()

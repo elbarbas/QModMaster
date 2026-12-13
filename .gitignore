@@ -2,3 +2,5 @@ build/
 *.log
 *.user
 .vscode
+*.ini
+Docs/Modbus_TCP_Port_502_Linux_Test_Guide.md
