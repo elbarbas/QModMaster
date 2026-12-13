@@ -28,7 +28,6 @@ int main(int argc, char *argv[])
     qputenv("QT_SCALE_FACTOR", "1");
 
     //application startup
-    QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
     QApplication app(argc, argv);
 
     //init the logging mechanism
