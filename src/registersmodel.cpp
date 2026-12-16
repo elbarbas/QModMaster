@@ -207,8 +207,10 @@ int RegistersModel::value(int idx)
     intVal = stringVal.toInt(&ok,m_frmt);
     if (ok)
         return intVal;
-    else
+    else {
+        QLOG_DEBUG() << "model_value_parse_failed idx=" << idx << "raw=\"" << stringVal << "\" format=" << m_frmt;
         return -1;
+    }
 
 }
 
@@ -223,8 +225,10 @@ float RegistersModel::floatValue(int idx)
     floatVal = stringVal.toFloat(&ok);
     if (ok)
         return floatVal;
-    else
+    else {
+        QLOG_DEBUG() << "model_float_value_parse_failed idx=" << idx << "raw=\"" << stringVal << '"';
         return -1;
+    }
 
 }
 
@@ -304,7 +308,7 @@ void RegistersModel::clear()
 void RegistersModel::setStartAddrBase(int base)
 {
 
-    QLOG_TRACE()<<  "Registers Model start addr set base = " << base ;
+    QLOG_DEBUG() << "registers_model_set_start_addr_base base=" << base ;
 
     m_startAddrBase = base;
     changeFrmt(m_frmt);
@@ -314,7 +318,7 @@ void RegistersModel::setStartAddrBase(int base)
 void RegistersModel::setFrmt(int frmt)
 {
 
-    QLOG_TRACE()<<  "Registers Model set base = " << frmt ;
+    QLOG_DEBUG() << "registers_model_set_format from=" << m_frmt << "to=" << frmt ;
 
     m_regDataDelegate->setFrmt(frmt);
     changeFrmt(frmt);
@@ -325,8 +329,6 @@ void RegistersModel::setFrmt(int frmt)
 int RegistersModel::getFrmt()
 {
 
-    QLOG_TRACE()<<  "Registers Model get format = " << m_frmt ;
-
     return m_frmt;
 
 }
@@ -334,7 +336,7 @@ int RegistersModel::getFrmt()
 void RegistersModel::setIs16Bit(bool is16Bit)
 {
 
-    QLOG_TRACE()<<  "Registers Model Is16Bit = " << is16Bit ;
+    QLOG_DEBUG() << "registers_model_set_is16bit value=" << is16Bit ;
     m_is16Bit = is16Bit;
     m_regDataDelegate->setIs16Bit(is16Bit);
 
@@ -343,7 +345,7 @@ void RegistersModel::setIs16Bit(bool is16Bit)
 void RegistersModel::setIsSigned(bool isSigned)
 {
 
-    QLOG_TRACE()<<  "Registers Model IsSigned = " << isSigned ;
+    QLOG_DEBUG() << "registers_model_set_is_signed value=" << isSigned ;
     m_isSigned = isSigned;
     m_regDataDelegate->setIsSigned(isSigned);
     changeFrmt(m_frmt);
@@ -353,15 +355,13 @@ void RegistersModel::setIsSigned(bool isSigned)
 void RegistersModel::setEndian(int endian)
 {
 
-    QLOG_TRACE()<<  "Registers Model endianness = " << endian ;
+    QLOG_DEBUG() << "registers_model_set_endianness value=" << endian ;
     m_endian = endian;
 
 }
 
 int RegistersModel::getEndian()
 {
-
-    QLOG_TRACE()<<  "Registers Model endianness = " << m_endian ;
     return m_endian;
 
 }
@@ -369,7 +369,7 @@ int RegistersModel::getEndian()
 void RegistersModel::setFloatPrecision(int precision)
 {
 
-    QLOG_TRACE()<<  "Registers Model float precision = " << precision ;
+    QLOG_DEBUG() << "registers_model_set_float_precision value=" << precision ;
     m_floatPrecision = precision;
     m_regDataDelegate->setFloatPrecision(precision);
 

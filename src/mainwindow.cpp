@@ -1,10 +1,12 @@
 #include <QtDebug>
 #include <QCoreApplication>
+#include <QDir>
 #include <QDesktopServices>
 #include <QUrl>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QFileDialog>
+#include <QActionGroup>
 
 #include "QsLog.h"
 #include "mainwindow.h"
@@ -131,8 +133,32 @@ MainWindow::MainWindow(QWidget *parent, ModbusAdapter *adapter, ModbusCommSettin
     refreshView();
 
     //Logging level
-    QsLogging::Logger::instance().setLoggingLevel((QsLogging::Level)m_modbusCommSettings->loggingLevel());
-    QLOG_INFO()<<  "Start Program" ;
+    QActionGroup *logLevelGroup = new QActionGroup(this);
+    logLevelGroup->setExclusive(true);
+    QList<QAction *> logLevelActions;
+    logLevelActions << ui->actionLogDisable << ui->actionLogFatal << ui->actionLogError
+                    << ui->actionLogWarning << ui->actionLogInfo << ui->actionLogDebug
+                    << ui->actionLogTrace;
+    const QsLogging::Level logLevels[] = {QsLogging::OffLevel, QsLogging::FatalLevel, QsLogging::ErrorLevel,
+                                          QsLogging::WarnLevel, QsLogging::InfoLevel, QsLogging::DebugLevel,
+                                          QsLogging::TraceLevel};
+    int currentLoggingLevel = m_modbusCommSettings->loggingLevel();
+    const int requestedLoggingLevel = currentLoggingLevel;
+    const bool loggingLevelOutOfRange = currentLoggingLevel < 0 || currentLoggingLevel > 6;
+    if (loggingLevelOutOfRange)
+        currentLoggingLevel = QsLogging::InfoLevel;
+    for (int i = 0; i < logLevelActions.size(); ++i) {
+        logLevelActions[i]->setData(logLevels[i]);
+        logLevelGroup->addAction(logLevelActions[i]);
+        logLevelActions[i]->setChecked(logLevels[i] == currentLoggingLevel);
+    }
+    connect(logLevelGroup,SIGNAL(triggered(QAction*)),this,SLOT(changedLoggingLevel(QAction*)));
+    QsLogging::Logger::instance().setLoggingLevel((QsLogging::Level)currentLoggingLevel);
+    if (loggingLevelOutOfRange) {
+        QLOG_WARN() << "invalid_config_logging_level configured_value=" << requestedLoggingLevel
+                    << "applied=Info";
+    }
+    QLOG_DEBUG() << "main_window_ready logging_level=" << currentLoggingLevel;
 
 }
 
@@ -143,7 +169,8 @@ MainWindow::~MainWindow()
         m_modbus->modbusDisConnect();
     delete ui;
 
-    QLOG_INFO()<<  "Stop Program" ;
+    QLOG_INFO() << "app_stop packets=" << (m_modbus ? m_modbus->packets() : -1)
+                << "errors=" << (m_modbus ? m_modbus->errors() : -1);
 
 }
 
@@ -153,12 +180,16 @@ void MainWindow::showSettingsModbusRTU()
     //Show RTU Settings Dialog
     m_dlgModbusRTU->modbus_connected = m_modbus->isConnected();
     if (m_dlgModbusRTU->exec()==QDialog::Accepted) {
-        QLOG_TRACE()<<  "RTU settings changes accepted ";
+        QLOG_DEBUG() << "settings_accepted dialog=rtu serial=" << m_modbusCommSettings->serialPortName()
+                     << "baud=" << m_modbusCommSettings->baud()
+                     << "parity=" << m_modbusCommSettings->parity()
+                     << "data_bits=" << m_modbusCommSettings->dataBits()
+                     << "stop_bits=" << m_modbusCommSettings->stopBits();
         updateStatusBar();
         m_modbusCommSettings->saveSettings();
     }
     else
-        QLOG_WARN()<<  "RTU settings changes rejected ";
+        QLOG_DEBUG() << "settings_rejected dialog=rtu";
 
 }
 
@@ -168,12 +199,13 @@ void MainWindow::showSettingsModbusTCP()
     //Show TCP Settings Dialog
     m_dlgModbusTCP->modbus_connected = m_modbus->isConnected();
     if (m_dlgModbusTCP->exec()==QDialog::Accepted) {
-        QLOG_TRACE()<<  "TCP settings changes accepted ";
+        QLOG_DEBUG() << "settings_accepted dialog=tcp ip=" << m_modbusCommSettings->slaveIP()
+                     << "port=" << m_modbusCommSettings->TCPPort();
         updateStatusBar();
         m_modbusCommSettings->saveSettings();
     }
     else
-        QLOG_WARN()<<  "TCP settings changes rejected ";
+        QLOG_DEBUG() << "settings_rejected dialog=tcp";
 
 }
 
@@ -183,7 +215,10 @@ void MainWindow::showSettings()
     //Show General Settings Dialog
     m_dlgSettings->modbus_connected = m_modbus->isConnected();
     if (m_dlgSettings->exec()==QDialog::Accepted) {
-        QLOG_TRACE()<<  "Settings changes accepted ";
+        QLOG_DEBUG() << "settings_accepted dialog=general timeout_s=" << m_modbusCommSettings->timeOut()
+                     << "max_no_lines=" << m_modbusCommSettings->maxNoOfLines()
+                     << "base_addr=" << m_modbusCommSettings->baseAddr()
+                     << "endian=" << m_modbusCommSettings->endian();
         m_modbus->rawModel->setMaxNoOfLines(m_modbusCommSettings->maxNoOfLines().toInt());
         m_modbus->setTimeOut(m_modbusCommSettings->timeOut().toInt());
         ui->sbStartAddress->setMinimum(m_modbusCommSettings->baseAddr().toInt());
@@ -192,7 +227,7 @@ void MainWindow::showSettings()
         m_modbusCommSettings->saveSettings();
     }
     else
-        QLOG_WARN()<<  "Settings changes rejected ";
+        QLOG_DEBUG() << "settings_rejected dialog=general";
 
     updateStatusBar();
 
@@ -419,11 +454,11 @@ void MainWindow::changedConnect(bool value)
 
     if (value) { //Connected
         modbusConnect(true);
-        QLOG_INFO()<<  "Connected ";
+        // Outcome is logged by ModbusAdapter (connected/connect_failed);
+        // do not assert success here.
     }
     else { //Disconnected
         modbusConnect(false);
-        QLOG_INFO()<<  "Disconnected ";
     }
 
     m_modbus->resetCounters();
@@ -447,10 +482,55 @@ void MainWindow::changedEndianess(int endian)
 
     //Endianess
 
-    QLOG_TRACE()<<  "Endianess Changed. Value = " << endian;
+    QLOG_TRACE() << "endianness_changed value=" << endian;
 
     //clear table on endianess change
     addItems();
+
+}
+
+void MainWindow::changedLoggingLevel(QAction *action)
+{
+
+    //Logging level
+    const int loggingLevel = action->data().toInt();
+    const int previousLevel = static_cast<int>(QsLogging::Logger::instance().loggingLevel());
+    static const char *levelNames[] = {"Trace", "Debug", "Info", "Warn", "Error", "Fatal", "Off"};
+    const QString previousName = (previousLevel >= 0 && previousLevel <= 6) ? levelNames[previousLevel] : QStringLiteral("Unknown");
+    const QString newName = (loggingLevel >= 0 && loggingLevel <= 6) ? levelNames[loggingLevel] : QStringLiteral("Unknown");
+
+    if (QActionGroup *group = action->actionGroup()) {
+        foreach (QAction *groupAction, group->actions())
+            groupAction->setChecked(groupAction == action);
+    }
+    m_modbusCommSettings->setLoggingLevel(loggingLevel);
+    QsLogging::Logger::instance().setLoggingLevel((QsLogging::Level)loggingLevel);
+    m_modbusCommSettings->saveSettings();
+
+    // Confirm at a level the new setting will actually emit. For Off the
+    // change is intentionally only visible in the previous level's log.
+    switch (loggingLevel) {
+    case QsLogging::TraceLevel:
+    case QsLogging::DebugLevel:
+    case QsLogging::InfoLevel:
+        QLOG_INFO() << "logging_level_changed from=" << previousName << '(' << previousLevel << ')'
+                    << "to=" << newName << '(' << loggingLevel << ')';
+        break;
+    case QsLogging::WarnLevel:
+        QLOG_WARN() << "logging_level_changed from=" << previousName << '(' << previousLevel << ')'
+                    << "to=" << newName << '(' << loggingLevel << ')';
+        break;
+    case QsLogging::ErrorLevel:
+        QLOG_ERROR() << "logging_level_changed from=" << previousName << '(' << previousLevel << ')'
+                     << "to=" << newName << '(' << loggingLevel << ')';
+        break;
+    case QsLogging::FatalLevel:
+        QLOG_FATAL() << "logging_level_changed from=" << previousName << '(' << previousLevel << ')'
+                     << "to=" << newName << '(' << loggingLevel << ')';
+        break;
+    default:
+        break;
+    }
 
 }
 
@@ -458,11 +538,10 @@ void MainWindow::openLogFile()
 {
 
     //Open log file
-    QString arg;
-    QLOG_TRACE()<<  "Open log file";
-
-    arg = "file:///" + QCoreApplication::applicationDirPath() + "/QModMaster.log";
-    QDesktopServices::openUrl(QUrl(arg));
+    const QString logPath = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("QModMaster.log"));
+    QLOG_DEBUG() << "open_log_file path=" << logPath;
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(logPath)))
+        QLOG_WARN() << "open_failed kind=log_file path=" << logPath;
 
 
 }
@@ -471,11 +550,10 @@ void MainWindow::openModbusManual()
 {
 
     //Open Modbus Manual
-    QString arg;
-    QLOG_TRACE()<<  "Open Modbus Manual";
-
-    arg = "file:///" + QCoreApplication::applicationDirPath() + "/ManModbus/index.html";
-    QDesktopServices::openUrl(QUrl(arg));
+    const QString manualPath = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("ManModbus/index.html"));
+    QLOG_DEBUG() << "open_modbus_manual path=" << manualPath;
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(manualPath)))
+        QLOG_WARN() << "open_failed kind=modbus_manual path=" << manualPath;
 
 
 }
@@ -535,6 +613,7 @@ void MainWindow::changedFloatPrecision(int precision)
 {
 
     //Float precision changed
+    QLOG_TRACE() << "float_precision_changed value=" << precision;
     m_modbusCommSettings->setfloatPrecision(precision);
     m_modbusCommSettings->saveSettings();
     m_modbus->regModel->setFloatPrecision(precision);
@@ -592,7 +671,10 @@ void MainWindow::addItems()
     baseAddr = m_modbusCommSettings->baseAddr().toInt();
     m_modbus->setStartAddr(ui->sbStartAddress->value() - baseAddr);
 
-    QLOG_INFO()<<  "Add Items. Function Code = " << QString::number(EUtils::ModbusFunctionCode(ui->cmbFunctionCode->currentIndex()),16);
+    QLOG_DEBUG() << "add_items slave=" << ui->sbSlaveID->value()
+                 << "function_code=0x" << QString::number(EUtils::ModbusFunctionCode(ui->cmbFunctionCode->currentIndex()),16)
+                 << "start_addr=" << ui->sbStartAddress->value()
+                 << "count=" << ui->sbNoOfRegs->value();
 
     m_modbus->addItems();
 
@@ -617,17 +699,20 @@ void MainWindow::modbusRequest()
     int rowCount = m_modbus->regModel->model->rowCount();
     int baseAddr;
 
-    QLOG_TRACE()<<  "Request transaction. No or registers = " <<  rowCount;
+    QLOG_TRACE() << "request_transaction rows=" << rowCount
+                 << "function_code=0x" << QString::number(EUtils::ModbusFunctionCode(ui->cmbFunctionCode->currentIndex()),16);
 
     if (rowCount == 0) {
         mainWin->showUpInfoBar(tr("Request failed\nAdd items to Registers Table."), InfoBar::Error);
-        QLOG_WARN()<<  "Request failed. No items in registers table ";
+        QLOG_WARN() << "request_failed source=request reason=no_items rows=" << rowCount
+                    << "function_code=0x" << QString::number(EUtils::ModbusFunctionCode(ui->cmbFunctionCode->currentIndex()),16);
         return;
     }
     else if (m_modbus->regModel->getFrmt() == EUtils::Float &&
              ui->sbNoOfRegs->value() % 2 != 0) {
         mainWin->showUpInfoBar(tr("The number of registers must be even."), InfoBar::Error);
-        QLOG_WARN()<<  "Request failed. The number of registers must be even ";
+        QLOG_WARN() << "request_failed source=request reason=odd_register_count_float count=" << ui->sbNoOfRegs->value()
+                    << "format=" << m_modbus->regModel->getFrmt();
         return;
     }
     else {
@@ -656,7 +741,8 @@ void MainWindow::modbusScanCycle(bool value)
 
    if (value && rowCount == 0) {
        //mainWin->showUpInfoBar(tr("Request failed\nAdd items to Registers Table."), InfoBar::Error);
-       QLOG_WARN()<<  "Request failed. No items in registers table ";
+       QLOG_WARN() << "request_failed source=scan reason=no_items rows=" << rowCount
+                   << "function_code=0x" << QString::number(EUtils::ModbusFunctionCode(ui->cmbFunctionCode->currentIndex()),16);
        QMessageBox::critical(this, "QModMaster", tr("Request failed\nAdd items to Registers Table."));
        ui->actionScan->setChecked(false);
        return;
@@ -664,7 +750,8 @@ void MainWindow::modbusScanCycle(bool value)
    else if (value && m_modbus->regModel->getFrmt() == EUtils::Float &&
             ui->sbNoOfRegs->value() % 2 != 0) {
        //mainWin->showUpInfoBar(tr("The number of registers must be even."), InfoBar::Error);
-       QLOG_WARN()<<  "Request failed. The number of registers must be even ";
+       QLOG_WARN() << "request_failed source=scan reason=odd_register_count_float count=" << ui->sbNoOfRegs->value()
+                   << "format=" << m_modbus->regModel->getFrmt();
        QMessageBox::critical(this, "QModMaster", tr("The number of registers must be even."));
        ui->actionScan->setChecked(false);
        return;
@@ -681,20 +768,26 @@ void MainWindow::modbusScanCycle(bool value)
    m_modbus->setStartAddr(ui->sbStartAddress->value() - baseAddr);
    m_modbus->setNumOfRegs(ui->sbNoOfRegs->value());
 
-    //Start-Stop poll timer
-    QLOG_TRACE()<<  "Scan time = " << value;
-    if (value){
-        if (ui->spInterval->value() < m_modbusCommSettings->timeOut().toInt() * 1000 * 2){
-            mainWin->showUpInfoBar(tr("Scan rate  should be at least 2 * Timeout."), InfoBar::Error);
-            QLOG_ERROR()<<  "Scan rate error. should be at least 2 * Timeout ";
-        }
-        else {
-            m_modbus->setScanRate(ui->spInterval->value());
-            m_modbus->startPollTimer();
-        }
-    }
-    else
-        m_modbus->stopPollTimer();
+     //Start-Stop poll timer
+     if (value){
+         if (ui->spInterval->value() < m_modbusCommSettings->timeOut().toInt() * 1000 * 2){
+             mainWin->showUpInfoBar(tr("Scan rate  should be at least 2 * Timeout."), InfoBar::Error);
+             QLOG_WARN() << "scan_rejected reason=interval_below_minimum interval_ms=" << ui->spInterval->value()
+                         << "timeout_s=" << m_modbusCommSettings->timeOut()
+                         << "required_at_least_ms=" << m_modbusCommSettings->timeOut().toInt() * 1000 * 2;
+         }
+         else {
+             m_modbus->setScanRate(ui->spInterval->value());
+             m_modbus->startPollTimer();
+             QLOG_INFO() << "scan_started interval_ms=" << ui->spInterval->value()
+                         << "function_code=0x" << QString::number(EUtils::ModbusFunctionCode(ui->cmbFunctionCode->currentIndex()),16)
+                         << "slave=" << ui->sbSlaveID->value();
+         }
+     }
+     else {
+         QLOG_INFO() << "scan_stopped packets=" << m_modbus->packets() << "errors=" << m_modbus->errors();
+         m_modbus->stopPollTimer();
+     }
 
     //Update UI
     ui->cmbFunctionCode->setEnabled(!value);
@@ -713,7 +806,7 @@ void MainWindow::modbusConnect(bool connect)
  {
 
     //Modbus connect - RTU/TCP
-    QLOG_TRACE()<<  "Modbus Connect. Value = " << connect;
+    QLOG_DEBUG() << "connect_requested value=" << connect << "mode_index=" << ui->cmbModbusMode->currentIndex();
 
     if (connect) { //RTU
         if (ui->cmbModbusMode->currentIndex() == EUtils::RTU) {
@@ -767,7 +860,6 @@ void MainWindow::showHeaders(bool value)
  void MainWindow::refreshView()
  {
 
-     QLOG_TRACE()<<  "Packets sent / received = " << m_modbus->packets() << ", errors = " << m_modbus->errors();
      ui->tblRegisters->resizeColumnsToContents();
 
      m_statusPackets->setText(tr("Packets : ") + QString("%1").arg(m_modbus->packets()));
@@ -779,7 +871,7 @@ void MainWindow::loadSession()
 {
 QString fName;
 
-     QLOG_TRACE()<<  "load session";
+     QLOG_DEBUG() << "session_load_requested";
      fName = QFileDialog::getOpenFileName(this,
                                           "Load Session file",
                                           "",
@@ -801,8 +893,10 @@ QString fName;
          refreshView();
          QMessageBox::information(this, "QModMaster", "Load session file : " + fName);
      }
-     else
+     else {
+         QLOG_DEBUG() << "session_load_cancelled";
          QMessageBox::information(this, "QModMaster", "Cancel operation Or no file selected");
+     }
 
 }
 
@@ -810,7 +904,7 @@ void MainWindow::saveSession()
 {
 QString fName;
 
-     QLOG_TRACE()<<  "save session";
+     QLOG_DEBUG() << "session_save_requested";
      fName = QFileDialog::getSaveFileName(this,
                                           "Save Session file",
                                           "",
@@ -821,8 +915,10 @@ QString fName;
          m_modbusCommSettings->saveSession(fName);
          QMessageBox::information(this, "QModMaster", "Save session file : " + fName);
      }
-     else
+     else {
+         QLOG_DEBUG() << "session_save_cancelled";
          QMessageBox::information(this, "QModMaster", "Cancel operation Or no file selected");
+     }
 
 }
 void MainWindow::showUpInfoBar(QString message, InfoBar::InfoType type)

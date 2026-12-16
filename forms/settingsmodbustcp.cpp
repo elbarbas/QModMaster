@@ -1,5 +1,6 @@
 #include <QtDebug>
 #include <QMessageBox>
+#include "QsLog.h"
 #include "settingsmodbustcp.h"
 #include "ui_settingsmodbustcp.h"
 
@@ -45,9 +46,11 @@ void SettingsModbusTCP::changesAccepted()
             }
             break;
         case 1 : // wrong ip
+            QLOG_WARN() << "tcp_settings_invalid_ip entered=\"" << ui->leSlaveIP->text() << '"';
             QMessageBox::critical(NULL, "Modbus TCP Settings","Wrong IP Address.");
             break;
         case 2 : // wrong port
+            QLOG_WARN() << "tcp_settings_invalid_port entered=\"" << ui->leTCPPort->text() << '"';
             QMessageBox::critical(NULL, "Modbus TCP Settings","Wrong Port Number.");
             break;
     }

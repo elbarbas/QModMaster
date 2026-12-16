@@ -15,8 +15,6 @@ void RawDataModel::addLine(QString line)
 
     if (!m_addLinesEnabled) return;
 
-    QLOG_TRACE() <<  "Raw Data Model Line = " << line << " , No of lines = " << m_rawData.length();
-
     if (m_maxNoOfLines > 0 && m_rawData.length() >= m_maxNoOfLines)
     {
         m_rawData.removeFirst();

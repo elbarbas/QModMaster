@@ -115,19 +115,19 @@
          </property>
         </widget>
        </item>
-       <item>
-        <widget class="QSpinBox" name="spInterval">
-         <property name="minimum">
-          <number>1000</number>
-         </property>
-         <property name="maximum">
-          <number>10000</number>
-         </property>
-         <property name="singleStep">
-          <number>500</number>
-         </property>
-        </widget>
-       </item>
+        <item>
+         <widget class="QSpinBox" name="spInterval">
+          <property name="minimum">
+           <number>100</number>
+          </property>
+          <property name="maximum">
+           <number>10000</number>
+          </property>
+          <property name="singleStep">
+           <number>500</number>
+          </property>
+         </widget>
+        </item>
        <item>
         <spacer name="horizontalSpacer_2">
          <property name="orientation">
@@ -450,16 +450,29 @@
     <addaction name="separator"/>
     <addaction name="actionExit"/>
    </widget>
-   <widget class="QMenu" name="menuOptions">
-    <property name="title">
-     <string>Options</string>
-    </property>
-    <addaction name="actionSerial_RTU"/>
+    <widget class="QMenu" name="menuOptions">
+     <property name="title">
+      <string>Options</string>
+     </property>
+     <addaction name="actionSerial_RTU"/>
     <addaction name="actionTCP"/>
     <addaction name="separator"/>
-    <addaction name="actionSettings"/>
-   </widget>
-   <widget class="QMenu" name="menuHelp">
+     <addaction name="actionSettings"/>
+     <addaction name="menuLogLevel"/>
+    </widget>
+    <widget class="QMenu" name="menuLogLevel">
+     <property name="title">
+      <string>Log Level</string>
+     </property>
+     <addaction name="actionLogDisable"/>
+     <addaction name="actionLogFatal"/>
+     <addaction name="actionLogError"/>
+     <addaction name="actionLogWarning"/>
+     <addaction name="actionLogInfo"/>
+     <addaction name="actionLogDebug"/>
+     <addaction name="actionLogTrace"/>
+    </widget>
+    <widget class="QMenu" name="menuHelp">
     <property name="title">
      <string>Help</string>
     </property>
@@ -576,8 +589,67 @@
    <property name="iconVisibleInMenu">
     <bool>true</bool>
    </property>
-  </action>
-  <action name="actionRead_Write">
+   </action>
+   <action name="actionLogTrace">
+    <property name="checkable">
+     <bool>true</bool>
+    </property>
+    <property name="text">
+     <string>Trace</string>
+    </property>
+   </action>
+   <action name="actionLogDebug">
+    <property name="checkable">
+     <bool>true</bool>
+    </property>
+    <property name="text">
+     <string>Debug</string>
+    </property>
+   </action>
+   <action name="actionLogInfo">
+    <property name="checkable">
+     <bool>true</bool>
+    </property>
+    <property name="text">
+     <string>Info</string>
+    </property>
+   </action>
+   <action name="actionLogWarning">
+    <property name="checkable">
+     <bool>true</bool>
+    </property>
+    <property name="checked">
+     <bool>true</bool>
+    </property>
+    <property name="text">
+     <string>Warning</string>
+    </property>
+   </action>
+   <action name="actionLogError">
+    <property name="checkable">
+     <bool>true</bool>
+    </property>
+    <property name="text">
+     <string>Error</string>
+    </property>
+   </action>
+   <action name="actionLogFatal">
+    <property name="checkable">
+     <bool>true</bool>
+    </property>
+    <property name="text">
+     <string>Fatal</string>
+    </property>
+   </action>
+   <action name="actionLogDisable">
+    <property name="checkable">
+     <bool>true</bool>
+    </property>
+    <property name="text">
+     <string>Disable</string>
+    </property>
+   </action>
+   <action name="actionRead_Write">
    <property name="icon">
     <iconset resource="../icons/icons.qrc">
      <normaloff>:/icons/data-sort-16.png</normaloff>:/icons/data-sort-16.png</iconset>

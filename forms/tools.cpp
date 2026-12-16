@@ -87,7 +87,10 @@ void Tools::execCmd()
 
     ui->txtOutput->moveCursor(QTextCursor::End);
 
-    QLOG_TRACE()<<  "Tools Execute Cmd " << cmbCmd->currentText();
+    QLOG_DEBUG() << "tool_execute cmd=\"" << cmbCmd->currentText() << "\" index=" << cmbCmd->currentIndex()
+                 << "mode_index=" << cmbModbusMode->currentIndex()
+                 << "slave=" << m_modbusCommSettings->slaveID()
+                 << "target=" << m_modbusCommSettings->slaveIP() << ':' << m_modbusCommSettings->TCPPort();
     switch (cmbCmd->currentIndex()){
         case 0:
         ui->txtOutput->appendPlainText(QString("------- Modbus Diagnotics : Report Slave ID %1 -------\n").arg(m_modbusCommSettings->slaveID()));
@@ -115,7 +118,7 @@ void Tools::execCmd()
 void Tools::clear()
 {
 
-    QLOG_TRACE()<<  "Tools Clear Ouput";
+    QLOG_TRACE()<<  "Tools Clear Output";
     ui->txtOutput->clear();
 
 }
@@ -129,6 +132,7 @@ void Tools::diagnosticsProc()
         modbusDiagnostics();
     }
     else{
+        QLOG_WARN() << "diagnostics_failed reason=not_connected slave=" << m_modbusCommSettings->slaveID();
         ui->txtOutput->insertPlainText("Not Connected.\n");
     }
 
@@ -137,17 +141,27 @@ void Tools::diagnosticsProc()
 void Tools::pingProc()
 {
 
-    if (m_pingProc.state() == QProcess::Running)
+    if (m_pingProc.state() == QProcess::Running) {
+        QLOG_DEBUG() << "ping_already_running target=" << m_modbusCommSettings->slaveIP();
         return;
+    }
 
-    m_pingProc.start("ping", QStringList() << "-c" << "4"
-                                           << ipConv(m_modbusCommSettings->slaveIP()));
+    const QString target = ipConv(m_modbusCommSettings->slaveIP());
+    QLOG_DEBUG() << "ping_started target=" << target;
+    m_pingProc.start("ping", QStringList() << "-c" << "4" << target);
 }
 
 void Tools::pingFinished(int exitCode, QProcess::ExitStatus exitStatus)
 {
-    Q_UNUSED(exitCode)
-    Q_UNUSED(exitStatus)
+    if (exitStatus == QProcess::CrashExit || exitCode != 0) {
+        QLOG_WARN() << "ping_failed target=" << m_modbusCommSettings->slaveIP()
+                    << "exit_code=" << exitCode
+                    << "crashed=" << (exitStatus == QProcess::CrashExit)
+                    << "error=\"" << m_pingProc.errorString() << '"';
+    } else {
+        QLOG_DEBUG() << "ping_finished target=" << m_modbusCommSettings->slaveIP()
+                     << "exit_code=" << exitCode;
+    }
     ui->txtOutput->insertPlainText(m_pingProc.readAllStandardOutput());
     ui->txtOutput->insertPlainText(QString("Ping finished (exit code: %1)\n").arg(exitCode));
 }
@@ -166,10 +180,15 @@ void Tools::portProc()
     ui->txtOutput->moveCursor(QTextCursor::End);
     m_portProc.connectToHost(ipConv(m_modbusCommSettings->slaveIP()),m_modbusCommSettings->TCPPort().toInt());
     if (m_portProc.waitForConnected(5000)){//wait -> execute button is pressed
+        QLOG_DEBUG() << "port_check_result target=" << ipConv(m_modbusCommSettings->slaveIP())
+                     << ':' << m_modbusCommSettings->TCPPort() << "open=true";
         ui->txtOutput->insertPlainText("Connected.Port is opened\n");
         m_portProc.close();
     }
     else{
+         QLOG_WARN() << "port_check_result target=" << ipConv(m_modbusCommSettings->slaveIP())
+                     << ':' << m_modbusCommSettings->TCPPort() << "open=false"
+                     << "error=\"" << m_portProc.errorString() << '"';
          ui->txtOutput->insertPlainText("Not connected.Port is closed\n");
     }
 
@@ -178,7 +197,8 @@ void Tools::portProc()
 void Tools::modbusDiagnostics()
 {
     //Modbus diagnostics - RTU/TCP
-    QLOG_TRACE()<<  "Modbus diagnostics.";
+    const int slaveId = m_modbusCommSettings->slaveID();
+    QLOG_DEBUG() << "modbus_diagnostics_start slave=" << slaveId;
 
     //Modbus data
     m_modbusAdapter->setFunctionCode(0x11);
@@ -186,37 +206,47 @@ void Tools::modbusDiagnostics()
     memset(dest, 0, 1024);
     int ret = -1; //return value from read functions
 
-    modbus_set_slave(m_modbusAdapter->m_modbus, m_modbusCommSettings->slaveID());
+    if (modbus_set_slave(m_modbusAdapter->m_modbus, slaveId) == -1) {
+        const int savedErrno = errno;
+        QLOG_WARN() << "set_slave_failed operation=diagnostics slave=" << slaveId
+                    << "errno=" << savedErrno
+                    << "error=\"" << EUtils::libmodbus_strerror(savedErrno) << '"';
+    }
     //request data from modbus
     ret = modbus_report_slave_id(m_modbusAdapter->m_modbus, MODBUS_MAX_PDU_LENGTH, dest);
-    QLOG_TRACE() <<  "Modbus Read Data return value = " << ret << ", errno = " << errno;
 
     //update data model
     if(ret > 1)
     {
         QString line;
         line = dest[1]?"ON":"OFF";
+        QLOG_DEBUG() << "report_slave_id_ok slave=" << slaveId << "ret=" << ret << "run_status=" << line;
         ui->txtOutput->insertPlainText("Run Status : " + line + "\n");
         QString id = QString::fromUtf8((char*)dest);
         ui->txtOutput->insertPlainText("ID : " + id.right(id.size()-2) + "\n");;
     }
     else
     {
+        const int savedErrno = errno;
         QString line = "";
         if(ret < 0) {
-                line = QString("Error : ") +  EUtils::libmodbus_strerror(errno);
-                QLOG_ERROR() <<  "Read diagnostics data failed. " << line;
-                line = QString(tr("Read diagnostics data failed.\nError : ")) +  EUtils::libmodbus_strerror(errno);
+                line = QString("Error : ") +  EUtils::libmodbus_strerror(savedErrno);
+                QLOG_ERROR() << "report_slave_id_failed slave=" << slaveId
+                             << "ret=" << ret << "errno=" << savedErrno
+                             << "error=\"" << EUtils::libmodbus_strerror(savedErrno) << '"';
+                line = QString(tr("Read diagnostics data failed.\nError : ")) +  EUtils::libmodbus_strerror(savedErrno);
                 ui->txtOutput->insertPlainText(line);
         }
         else {
-                line = QString("Unknown Error : ")  +  EUtils::libmodbus_strerror(errno);
-                QLOG_ERROR() <<  "Read diagnostics data failed. " << line;
-                line = QString(tr("Read diagnostics data failed.\nUnknown Error : "))  +  EUtils::libmodbus_strerror(errno);
+                line = QString("Unknown Error : ")  +  EUtils::libmodbus_strerror(savedErrno);
+                QLOG_WARN() << "report_slave_id_short_response slave=" << slaveId
+                            << "ret=" << ret << "expected_at_least=2";
+                line = QString(tr("Read diagnostics data failed.\nUnknown Error : "))  +  EUtils::libmodbus_strerror(savedErrno);
                 ui->txtOutput->insertPlainText(line);
         }
 
-        modbus_flush(m_modbusAdapter->m_modbus); //flush data
+        const int flushRc = modbus_flush(m_modbusAdapter->m_modbus); //flush data
+        QLOG_DEBUG() << "flush_after_diagnostics_failure rc=" << flushRc;
      }
 
 }

@@ -1,4 +1,4 @@
-#include <QtDebug>
+#include "QsLog.h"
 #include <QFile>
 #include <QFileDialog>
 #include <QCloseEvent>
@@ -48,11 +48,17 @@ void BusMonitor::save()
                                                     QFileDialog::DontConfirmOverwrite);
 
     //Open File
-    if (fileName.isEmpty())
+    if (fileName.isEmpty()) {
+        QLOG_DEBUG() << "busmonitor_save_cancelled";
         return;
+    }
     //continue only if a file name exists
     QFile file(fileName);
-    if (!file.open(QIODevice::WriteOnly)) return;
+    if (!file.open(QIODevice::WriteOnly)) {
+        QLOG_ERROR() << "busmonitor_save_failed path=" << fileName
+                     << "error=\"" << file.errorString() << '"';
+        return;
+    }
 
     //Text Stream
     QTextStream ts(&file);
@@ -61,16 +67,24 @@ void BusMonitor::save()
     //iterate
     for (int i = 0; i < sl.size(); ++i)
               ts << sl.at(i) << Qt::endl;
+    ts.flush();
+    if (ts.status() != QTextStream::Ok) {
+        QLOG_ERROR() << "busmonitor_save_failed path=" << fileName
+                     << "lines=" << sl.size() << "error=\"" << file.errorString() << '"';
+        file.close();
+        return;
+    }
 
     //Close File
     file.close();
+    QLOG_INFO() << "busmonitor_saved path=" << fileName << "lines=" << sl.size();
 
 }
 
 void BusMonitor::clear()
 {
 
-    //qDebug()<<  "BusMonitor : clear" ;
+    QLOG_TRACE() << "BusMonitor : clear";
 
     m_rawDataModel->clear();
     ui->txtADU1->clear();
@@ -80,7 +94,7 @@ void BusMonitor::clear()
 void BusMonitor::SxS()
 {
 
-    //qDebug()<<  "BusMonitor : SxS" ;
+    QLOG_TRACE() << "BusMonitor : SxS = " << ui->actionSxS->isChecked();
     if (ui->actionSxS->isChecked()) {
         ui->lblADU1->setText("Tx ADU");
         ui->lblADU2->setVisible(true);
@@ -100,7 +114,7 @@ void BusMonitor::SxS()
 void BusMonitor::exit()
 {
 
-   //qDebug()<<  "BusMonitor : exit" ;
+   QLOG_TRACE() << "BusMonitor : exit";
 
    this->close();
 
@@ -109,6 +123,7 @@ void BusMonitor::exit()
 void BusMonitor::closeEvent(QCloseEvent *event)
 {
 
+    QLOG_DEBUG() << "busmonitor_capture_disabled reason=close";
     m_rawDataModel->enableAddLines(false);
     clear();
     event->accept();
@@ -118,6 +133,7 @@ void BusMonitor::closeEvent(QCloseEvent *event)
 void BusMonitor::showEvent(QShowEvent *event)
 {
 
+    QLOG_DEBUG() << "busmonitor_capture_enabled";
     m_rawDataModel->enableAddLines(true);
     event->accept();
 
@@ -134,8 +150,6 @@ QModelIndex prev;
     currRow = selected.row();
     if (currRow < rowCount - 1){
         next = ui->lstRawData->model()->index(currRow +1, 0);
-        qDebug()<<  "Next Row : "<< next.row();
-        qDebug()<<  "Next Data : "<< next.data();
     }
 
 
@@ -146,7 +160,7 @@ QModelIndex prev;
         return;
 
     QString val = data.value<QString>();
-    qDebug()<<  "BusMonitor : selectedRow - " << val;
+    QLOG_TRACE() << "busmonitor_selected_row row=" << currRow;
 
     if (val.indexOf("Sys") > -1)
         parseSysMsg(val, ui->txtADU1);
@@ -176,8 +190,10 @@ QModelIndex prev;
              ui->txtADU1->setPlainText("-");
         }
     }
-    else
+    else {
+        QLOG_DEBUG() << "busmonitor_unknown_message row=" << currRow << "value=\"" << val << '"';
         ui->txtADU1->setPlainText("Type : Unknown Message");
+    }
 }
 
 void BusMonitor::parseTxMsg(QString msg, QPlainTextEdit* txtADU)
@@ -188,6 +204,7 @@ void BusMonitor::parseTxMsg(QString msg, QPlainTextEdit* txtADU)
         if (msg.indexOf("RTU") > -1){//RTU message
             QStringList pdu;
             if (row.length() < 5){//check message length
+                QLOG_WARN() << "busmonitor_parse_failed direction=tx mode=rtu row_len=" << row.length() << "expected_at_least=5 message=\"" << msg << '"';
                 txtADU->appendPlainText("Error! Cannot parse Message");
                 return;
             }
@@ -198,6 +215,7 @@ void BusMonitor::parseTxMsg(QString msg, QPlainTextEdit* txtADU)
         }
         else if (msg.indexOf("TCP") > -1){//TCP message
             if (row.length() < 11){//check message length
+                QLOG_WARN() << "busmonitor_parse_failed direction=tx mode=tcp row_len=" << row.length() << "expected_at_least=11 message=\"" << msg << '"';
                 txtADU->appendPlainText("Error! Cannot parse Message");
                 return;
             }
@@ -209,18 +227,25 @@ void BusMonitor::parseTxMsg(QString msg, QPlainTextEdit* txtADU)
                 pdu.append(row[i]);
             parseTxPDU(pdu, "Unit ID : ", txtADU);
         }
-        else
+        else {
+            QLOG_WARN() << "busmonitor_parse_failed direction=tx mode=unknown row_len=" << row.length() << "message=\"" << msg << '"';
             txtADU->appendPlainText("Error! Cannot parse Message");
+        }
 
 }
 
 void BusMonitor::parseTxPDU(QStringList pdu, QString slave, QPlainTextEdit* txtADU)
 {
 
+    if (pdu.length() < 2){
+        QLOG_WARN() << "busmonitor_parse_failed direction=tx stage=pdu_header pdu_len=" << pdu.length() << "pdu=\"" << pdu.join(" ") << '"';
+        txtADU->appendPlainText("Error! Cannot parse Message");
+        return;
+    }
     if (pdu.length() < 6){//check message length
+        QLOG_WARN() << "busmonitor_parse_failed direction=tx stage=pdu pdu_len=" << pdu.length() << "pdu=\"" << pdu.join(" ") << '"';
         txtADU->appendPlainText(slave + pdu[0]);
         txtADU->appendPlainText("Function Code : " + pdu[1]);
-        //txtADU->appendPlainText("Error! Cannot parse Message");
         return;
     }
     txtADU->appendPlainText(slave + pdu[0]);
@@ -237,6 +262,7 @@ void BusMonitor::parseTxPDU(QStringList pdu, QString slave, QPlainTextEdit* txtA
     else if (fcode == 15 || fcode == 16){//write multiple
         txtADU->appendPlainText("Quantity of Registers : " + pdu[4] + pdu[5]);
         if (pdu.length() < 8){//check message length
+            QLOG_WARN() << "busmonitor_parse_failed direction=tx stage=pdu pdu_len=" << pdu.length() << "pdu=\"" << pdu.join(" ") << '"';
             txtADU->appendPlainText("Error! Cannot parse Message");
             return;
         }
@@ -258,6 +284,7 @@ void BusMonitor::parseRxMsg(QString msg, QPlainTextEdit* txtADU)
     if (msg.indexOf("RTU") > -1){//RTU message
         QStringList pdu;
         if (row.length() < 5){//check message length
+            QLOG_WARN() << "busmonitor_parse_failed direction=rx mode=rtu row_len=" << row.length() << "expected_at_least=5 message=\"" << msg << '"';
             txtADU->appendPlainText("Error! Cannot parse Message");
             return;
         }
@@ -268,6 +295,7 @@ void BusMonitor::parseRxMsg(QString msg, QPlainTextEdit* txtADU)
     }
     else if (msg.indexOf("TCP") > -1){//TCP message
         if (row.length() < 11){//check message length
+            QLOG_WARN() << "busmonitor_parse_failed direction=rx mode=tcp row_len=" << row.length() << "expected_at_least=11 message=\"" << msg << '"';
             txtADU->appendPlainText("Error! Cannot parse Message");
             return;
         }
@@ -279,18 +307,26 @@ void BusMonitor::parseRxMsg(QString msg, QPlainTextEdit* txtADU)
             pdu.append(row[i]);
         parseRxPDU(pdu, "Unit ID : ", txtADU);
     }
-    else
+    else {
+        QLOG_WARN() << "busmonitor_parse_failed direction=rx mode=unknown row_len=" << row.length() << "message=\"" << msg << '"';
         txtADU->appendPlainText("Error! Cannot parse Message");
+    }
 
 }
 
 void BusMonitor::parseRxPDU(QStringList pdu, QString slave, QPlainTextEdit* txtADU)
 {
 
+    if (pdu.length() < 2){
+        QLOG_WARN() << "busmonitor_parse_failed direction=rx stage=pdu_header pdu_len=" << pdu.length() << "pdu=\"" << pdu.join(" ") << '"';
+        txtADU->appendPlainText("Error! Cannot parse Message");
+        return;
+    }
     bool ok;
     int fcode = pdu[1].toInt(&ok,16);
     if (fcode == 1 || fcode == 2 || fcode == 3 || fcode == 4){//read
         if (pdu.length() < 4){//check message length
+            QLOG_WARN() << "busmonitor_parse_failed direction=rx stage=pdu pdu_len=" << pdu.length() << "pdu=\"" << pdu.join(" ") << '"';
             txtADU->appendPlainText("Error! Cannot parse Message");
             return;
         }
@@ -305,6 +341,7 @@ void BusMonitor::parseRxPDU(QStringList pdu, QString slave, QPlainTextEdit* txtA
     }
     else if (fcode == 5 || fcode == 6){//write
         if (pdu.length() < 6){//check message length
+            QLOG_WARN() << "busmonitor_parse_failed direction=rx stage=pdu pdu_len=" << pdu.length() << "pdu=\"" << pdu.join(" ") << '"';
             txtADU->appendPlainText("Error! Cannot parse Message");
             return;
         }
@@ -315,6 +352,7 @@ void BusMonitor::parseRxPDU(QStringList pdu, QString slave, QPlainTextEdit* txtA
     }
     else if (fcode == 15 || fcode == 16){//write multiple
         if (pdu.length() < 6){//check message length
+            QLOG_WARN() << "busmonitor_parse_failed direction=rx stage=pdu pdu_len=" << pdu.length() << "pdu=\"" << pdu.join(" ") << '"';
             txtADU->appendPlainText("Error! Cannot parse Message");
             return;
         }
@@ -325,6 +363,7 @@ void BusMonitor::parseRxPDU(QStringList pdu, QString slave, QPlainTextEdit* txtA
     }
     else if (fcode > 0x80){//exception
         if (pdu.length() < 3){//check message length
+            QLOG_WARN() << "busmonitor_parse_failed direction=rx stage=pdu pdu_len=" << pdu.length() << "pdu=\"" << pdu.join(" ") << '"';
             txtADU->appendPlainText("Error! Cannot parse Message");
             return;
         }

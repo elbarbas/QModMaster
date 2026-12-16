@@ -91,24 +91,40 @@ void RegistersDataDelegate::setModelData(QWidget *editor, QAbstractItemModel *mo
     if (m_frmt == EUtils::Bin && !m_is16Bit) {//Bin
         QSpinBox *spinBox = static_cast<QSpinBox*>(editor);
         intVal = (spinBox->text()).toInt(&ok,m_frmt);
+        if (!ok) {
+            QLOG_WARN() << "value_parse_failed raw=\"" << spinBox->text() << "\" row=" << index.row() << "column=" << index.column();
+            return;
+        }
         value = EUtils::formatValue(intVal, m_frmt, m_is16Bit, m_isSigned);
     }
     else if (m_frmt == EUtils::Float){ //Float
         QLineEdit *lineEdit = static_cast<QLineEdit*>(editor);
         floatVal = (lineEdit->text()).toFloat(&ok);
+        if (!ok) {
+            QLOG_WARN() << "value_parse_failed raw=\"" << lineEdit->text() << "\" row=" << index.row() << "column=" << index.column() << "format=float";
+            return;
+        }
         value = EUtils::formatValue32(floatVal, m_floatPrecision);
     }
     else { //Bin 16 Bit, Dec, Hex
         QLineEdit *lineEdit = static_cast<QLineEdit*>(editor);
         intVal = (lineEdit->text()).toInt(&ok,m_frmt);
+        if (!ok) {
+            QLOG_WARN() << "value_parse_failed raw=\"" << lineEdit->text() << "\" row=" << index.row() << "column=" << index.column() << "format=" << m_frmt;
+            return;
+        }
         if (intVal > 65535){
             mainWin->showUpInfoBar(tr("Set value failed\nValue is greater than 65535."), InfoBar::Error);
-            QLOG_WARN() <<  "Set value failed. Value is greater than 65535";
+            QLOG_WARN() << "set_value_failed reason=above_max attempted=" << intVal
+                         << "raw=\"" << lineEdit->text() << "\" row=" << index.row() << "column=" << index.column()
+                         << "format=" << m_frmt << "signed=" << m_isSigned;
             return;
         }
         else if (intVal < -32768){
             mainWin->showUpInfoBar(tr("Set value failed\nValue is smaller than -32768."), InfoBar::Error);
-            QLOG_WARN() <<  "Set value failed. Value is smaller than -32768";
+            QLOG_WARN() << "set_value_failed reason=below_min attempted=" << intVal
+                         << "raw=\"" << lineEdit->text() << "\" row=" << index.row() << "column=" << index.column()
+                         << "format=" << m_frmt << "signed=" << m_isSigned;
             return;
         }
         else
@@ -118,7 +134,7 @@ void RegistersDataDelegate::setModelData(QWidget *editor, QAbstractItemModel *mo
         value = EUtils::formatValue(intVal, m_frmt, m_is16Bit, m_isSigned);
     }
 
-    QLOG_TRACE() <<  "Set model data value = " << value;
+    QLOG_DEBUG() << "set_model_data row=" << index.row() << "column=" << index.column() << "value=" << value;
 
     model->setData(index, value, Qt::EditRole);
 }

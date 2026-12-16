@@ -99,7 +99,7 @@ QString EUtils::libmodbus_strerror(int errnum)
             return "Socket error";
 
         default://Default
-            return modbus_strerror(errno);
+            return modbus_strerror(errnum);
 
     }
 

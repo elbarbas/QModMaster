@@ -72,6 +72,7 @@ private slots:
     void changedSlaveID(int value);
     void changedFloatPrecision(int precision);
     void changedEndianess(int endian);
+    void changedLoggingLevel(QAction *action);
     void addItems();
     void clearItems();
     void openLogFile();

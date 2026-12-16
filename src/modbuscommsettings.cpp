@@ -159,6 +159,11 @@ int  ModbusCommSettings::loggingLevel()
     return m_loggingLevel;
 }
 
+void ModbusCommSettings::setLoggingLevel(int loggingLevel)
+{
+    m_loggingLevel = loggingLevel;
+}
+
 bool  ModbusCommSettings::readOutputsBeforeWrite()
 {
     return m_readOutputsBeforeWrite;
@@ -247,23 +252,40 @@ void ModbusCommSettings::setfloatPrecision(int precision)
 void ModbusCommSettings::loadSession(QString fName)
 {
 
-    QLOG_INFO()<<  "Load session config from file " << fName;
     QSettings m_save_session(fName, QSettings::IniFormat, this);
     load(&m_save_session);
+    if (m_save_session.status() != QSettings::NoError) {
+        // load() already logged config_load_failed for this path.
+    } else {
+        QLOG_INFO() << "session_loaded path=" << fName
+                    << "mode=" << m_modbusMode << "slave=" << m_slaveID
+                    << "function_code=" << m_functionCode;
+    }
 
 }
 
 void ModbusCommSettings::saveSession(QString fName)
 {
 
-    QLOG_INFO()<<  "Save session config to file " << fName;
     QSettings m_save_session(fName, QSettings::IniFormat, this);
     save(&m_save_session);
+    if (m_save_session.status() != QSettings::NoError) {
+        // save() already logged config_save_failed for this path.
+    } else {
+        QLOG_INFO() << "session_saved path=" << fName
+                    << "mode=" << m_modbusMode << "slave=" << m_slaveID
+                    << "function_code=" << m_functionCode;
+    }
 
 }
 
 void ModbusCommSettings::load(QSettings *s)
 {
+
+    if (s->status() != QSettings::NoError) {
+        QLOG_ERROR() << "config_load_failed path=" << s->fileName()
+                     << "status=" << static_cast<int>(s->status());
+    }
 
     if (s->value("TCP/TCPPort").isNull())
         m_TCPPort = "502";
@@ -339,7 +361,7 @@ void ModbusCommSettings::load(QSettings *s)
         m_timeOut = s->value("Var/TimeOut").toString();
 
     if (s->value("Var/LoggingLevel").isNull())
-        m_loggingLevel = 3; //warning level
+        m_loggingLevel = 2; //info level
     else
         m_loggingLevel = s->value("Var/LoggingLevel").toInt();
 
@@ -393,6 +415,12 @@ void ModbusCommSettings::load(QSettings *s)
     else
         m_floatPrecision = s->value("Session/FloatPrecision").toInt();
 
+    QLOG_DEBUG() << "config_loaded path=" << s->fileName()
+                 << "serial=" << m_serialPortName << "baud=" << m_baud
+                 << "ip=" << m_slaveIP << "tcp_port=" << m_TCPPort
+                 << "logging_level=" << m_loggingLevel
+                 << "timeout_s=" << m_timeOut;
+
 }
 
 void ModbusCommSettings::save(QSettings *s)
@@ -421,5 +449,11 @@ void ModbusCommSettings::save(QSettings *s)
     s->setValue("Session/NoOfRegs",m_noOfRegs);
     s->setValue("Session/Format",m_frmt);
     s->setValue("Session/FloatPrecision",m_floatPrecision);
+
+    s->sync();
+    if (s->status() != QSettings::NoError) {
+        QLOG_ERROR() << "config_save_failed path=" << s->fileName()
+                     << "status=" << static_cast<int>(s->status());
+    }
 
 }

@@ -56,6 +56,8 @@ private:
      QTimer *m_pollTimer;
      int m_packets;
      int m_errors;
+     int m_consecutiveFailures;
+     QString m_endpoint;
      int m_timeOut;
      bool m_transactionIsPending;
      bool m_readOutputsBeforeWrite;

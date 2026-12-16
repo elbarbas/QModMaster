@@ -40,6 +40,7 @@ public:
     void saveSettings();
     //logging
     int loggingLevel();
+    void setLoggingLevel(int loggingLevel);
     //
     bool readOutputsBeforeWrite();
     //session

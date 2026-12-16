@@ -22,10 +22,19 @@ QModMaster is based on libmodbus 3.1.0-1 <http://www.libmodbus.org/> for modbus 
 4.For Windows a pre-compiled binary is availiable. It does not require instalation, just unzip and run.
 
 5.To configure the logging level set the 'LoggingLevel' in QModMaster.ini file
-- TraceLevel : 0
-- DebugLevel : 1
-- InfoLevel  : 2
-- WarnLevel  : 3 [default]
-- ErrorLevel : 4
-- FatalLevel : 5
-- OffLevel   : 6
+- TraceLevel : 0 (granular developer diagnostics)
+- DebugLevel : 1 (support diagnostics: Modbus payloads, transaction details, applied settings)
+- InfoLevel  : 2 [default] (lifecycle success: startup, connect, scan, session load/save)
+- WarnLevel  : 3 (recoverable problems: invalid user input, rejected requests)
+- ErrorLevel : 4 (operation failed: connect/read/write/persistence errors)
+- FatalLevel : 5 (unrecoverable startup failures only)
+- OffLevel   : 6 (suppresses even Fatal)
+
+Logs are written to QModMaster.log in the application directory
+(2 MiB rotation, 5 backups), falling back to the per-user app-data
+directory if that location is not writable, and to debug output.
+Qt framework messages are also routed into this log. 
+
+Note: the vendored libmodbus may still write its own protocol-debug / internal error output
+directly to stderr (enabled at Debug level and above); that output is not
+levelled or rotated by this logger.
