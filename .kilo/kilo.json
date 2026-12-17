@@ -1,0 +1,10 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "mcp": {
+    "qt-docs": {
+      "type": "remote",
+      "url": "https://qt-docs-mcp.qt.io/mcp",
+      "enabled": true
+    }
+  }
+}
