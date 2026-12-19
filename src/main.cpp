@@ -98,7 +98,18 @@ int main(int argc, char *argv[])
     QsLogging::Logger& logger = QsLogging::Logger::instance();
     logger.setLoggingLevel(static_cast<QsLogging::Level>(configuredLevel));
 
-    const QString sLogPath(QDir(app.applicationDirPath()).filePath("QModMaster.log"));
+    const QString appDirPath = app.applicationDirPath();
+    QString sLogPath;
+    bool appDirWritable = QFileInfo(appDirPath).isWritable();
+    if (appDirWritable) {
+        sLogPath = QDir(appDirPath).filePath("QModMaster.log");
+    } else {
+        // Running as AppImage or from a read-only location: use writable
+        // per-user data location so the log file persists after exit.
+        const QString writableDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        QDir().mkpath(writableDir);
+        sLogPath = QDir(writableDir).filePath("QModMaster.log");
+    }
     QsLogging::DestinationPtr fileDestination(QsLogging::DestinationFactory::MakeFileDestination(sLogPath,true,2*1024*1024,5));
     QsLogging::DestinationPtr debugDestination(QsLogging::DestinationFactory::MakeDebugOutputDestination());
     logger.addDestination(debugDestination);

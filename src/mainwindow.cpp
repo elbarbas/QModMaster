@@ -1,6 +1,8 @@
 #include <QtDebug>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <QDesktopServices>
 #include <QUrl>
 #include <QMainWindow>
@@ -538,7 +540,15 @@ void MainWindow::openLogFile()
 {
 
     //Open log file
-    const QString logPath = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("QModMaster.log"));
+    const QString appDirPath = QCoreApplication::applicationDirPath();
+    QString logPath;
+    if (QFileInfo(appDirPath).isWritable()) {
+        logPath = QDir(appDirPath).filePath(QStringLiteral("QModMaster.log"));
+    } else {
+        const QString writableDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        QDir().mkpath(writableDir);
+        logPath = QDir(writableDir).filePath(QStringLiteral("QModMaster.log"));
+    }
     QLOG_DEBUG() << "open_log_file path=" << logPath;
     if (!QDesktopServices::openUrl(QUrl::fromLocalFile(logPath)))
         QLOG_WARN() << "open_failed kind=log_file path=" << logPath;
