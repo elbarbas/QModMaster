@@ -53,7 +53,10 @@ if(QT_MAJOR_VERSION STREQUAL "6")
         set(QMOD_QT_VERSION_MAJOR ${Qt6_VERSION_MAJOR})
         set(QMOD_QT_VERSION_MINOR ${Qt6_VERSION_MINOR})
         set(QMOD_QT_VERSION_PATCH ${Qt6_VERSION_PATCH})
-        set(QMOD_QT_VERSION_STRING ${Qt6_VERSION_STRING})
+        set(QMOD_QT_VERSION_STRING "${Qt6_VERSION}")
+        if(QMOD_QT_VERSION_STRING STREQUAL "")
+            set(QMOD_QT_VERSION_STRING "${Qt6_VERSION_STRING}")
+        endif()
     endif()
 elseif(QT_MAJOR_VERSION STREQUAL "5")
     find_package(Qt5 QUIET COMPONENTS ${QMOD_QT_MODULES})
@@ -63,7 +66,10 @@ elseif(QT_MAJOR_VERSION STREQUAL "5")
         set(QMOD_QT_VERSION_MAJOR ${Qt5_VERSION_MAJOR})
         set(QMOD_QT_VERSION_MINOR ${Qt5_VERSION_MINOR})
         set(QMOD_QT_VERSION_PATCH ${Qt5_VERSION_PATCH})
-        set(QMOD_QT_VERSION_STRING ${Qt5_VERSION_STRING})
+        set(QMOD_QT_VERSION_STRING "${Qt5_VERSION}")
+        if(QMOD_QT_VERSION_STRING STREQUAL "")
+            set(QMOD_QT_VERSION_STRING "${Qt5_VERSION_STRING}")
+        endif()
     endif()
 else()
     # AUTO: prefer Qt 6, fall back to Qt 5
@@ -74,7 +80,10 @@ else()
         set(QMOD_QT_VERSION_MAJOR ${Qt6_VERSION_MAJOR})
         set(QMOD_QT_VERSION_MINOR ${Qt6_VERSION_MINOR})
         set(QMOD_QT_VERSION_PATCH ${Qt6_VERSION_PATCH})
-        set(QMOD_QT_VERSION_STRING ${Qt6_VERSION_STRING})
+        set(QMOD_QT_VERSION_STRING "${Qt6_VERSION}")
+        if(QMOD_QT_VERSION_STRING STREQUAL "")
+            set(QMOD_QT_VERSION_STRING "${Qt6_VERSION_STRING}")
+        endif()
     else()
         find_package(Qt5 QUIET COMPONENTS ${QMOD_QT_MODULES})
         if(Qt5_FOUND)
@@ -83,7 +92,10 @@ else()
             set(QMOD_QT_VERSION_MAJOR ${Qt5_VERSION_MAJOR})
             set(QMOD_QT_VERSION_MINOR ${Qt5_VERSION_MINOR})
             set(QMOD_QT_VERSION_PATCH ${Qt5_VERSION_PATCH})
-            set(QMOD_QT_VERSION_STRING ${Qt5_VERSION_STRING})
+            set(QMOD_QT_VERSION_STRING "${Qt5_VERSION}")
+            if(QMOD_QT_VERSION_STRING STREQUAL "")
+                set(QMOD_QT_VERSION_STRING "${Qt5_VERSION_STRING}")
+            endif()
         endif()
     endif()
 endif()
@@ -139,7 +151,8 @@ function(QMOD_ADD_EXECUTABLE name)
 endfunction()
 
 # QMOD_GENERATE_DEPLOY_SCRIPT(<target> <out_var>)
-#   Qt 6 (>= 6.3): qt_generate_deploy_app_script(... OUTPUT_SCRIPT <var> ...)
+#   Qt 6 (>= 6.5): qt_generate_deploy_app_script(... OUTPUT_SCRIPT <var> ...)
+#   Qt 6 (6.3 - 6.4): ... FILENAME_VARIABLE <var>
 #   Qt 5 / Qt 6 < 6.3: no equivalent; <out_var> is left empty and the user
 #   must deploy manually (windeployqt / linuxdeploy / macdeployqt).
 #
@@ -147,11 +160,20 @@ endfunction()
 #   script path (Qt 6), then is copied into the caller's <out_var>.
 function(QMOD_GENERATE_DEPLOY_SCRIPT target out_var)
     set(${out_var} "" PARENT_SCOPE)
-    if(QMOD_QT_BACKEND EQUAL 6 AND QMOD_QT_VERSION_MINOR GREATER_EQUAL 3)
+    if(QMOD_QT_BACKEND EQUAL 6 AND QMOD_QT_VERSION_MINOR GREATER_EQUAL 5)
         set(_qmod_deploy_script "")
         qt_generate_deploy_app_script(
             TARGET ${target}
             OUTPUT_SCRIPT _qmod_deploy_script
+            NO_UNSUPPORTED_PLATFORM_ERROR
+        )
+        # Propagate the generated filename into the caller's variable.
+        set(${out_var} "${_qmod_deploy_script}" PARENT_SCOPE)
+    elseif(QMOD_QT_BACKEND EQUAL 6 AND QMOD_QT_VERSION_MINOR GREATER_EQUAL 3)
+        set(_qmod_deploy_script "")
+        qt_generate_deploy_app_script(
+            TARGET ${target}
+            FILENAME_VARIABLE _qmod_deploy_script
             NO_UNSUPPORTED_PLATFORM_ERROR
         )
         # Propagate the generated filename into the caller's variable.
