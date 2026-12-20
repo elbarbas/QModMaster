@@ -1,187 +1,416 @@
 #!/usr/bin/env bash
+#
+# deploy_linux.sh — Linux deployment for Qt 6 C++/QML applications (CMake).
+#
+# Produces standalone artifacts for the host architecture (x86_64 or aarch64).
+# Run on the target machine; no cross-compilation.
+#
+# Supported formats:
+#   appimage  — linuxdeploy AppImage (self-contained, no system Qt needed)
+#   zip       — generic zip of dist/bin/ + runtime files
+#
+# Usage:
+#   ./deploy_linux.sh --format appimage        # default
+#   ./deploy_linux.sh --format zip
+#   ./deploy_linux.sh --format all
+#   ./deploy_linux.sh --qt-dir /path/to/Qt     # explicit Qt installation
+#   ./deploy_linux.sh --qt-version 6           # force Qt 6 toolchain
+#
+# Configuration can be overridden via environment variables or a
+# deploy.conf file sourced from the project root.
+#
 set -euo pipefail
 
+#-----------------------------------------------------------------------------
+# Source project-specific deploy config if present
+#-----------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
-DIST_DIR="$PROJECT_DIR/dist"
-APP_NAME="qModMaster"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
 
-# --- Detect architecture ---
-ARCH=$(uname -m)
-case "$ARCH" in
-    x86_64)   ARCH_NAME="x86_64" ;;
-    aarch64)  ARCH_NAME="aarch64" ;;
-    arm64)    ARCH_NAME="aarch64" ;;
-    *)        echo "ERROR: Unsupported architecture: $ARCH" >&2; exit 1 ;;
+CONFIG_FILE="${ROOT_DIR}/deploy.conf"
+if [[ -f "${CONFIG_FILE}" ]]; then
+    # shellcheck source=/dev/null
+    source "${CONFIG_FILE}"
+fi
+
+#-----------------------------------------------------------------------------
+# Configuration (overridable via environment)
+#-----------------------------------------------------------------------------
+PROJECT_NAME="${PROJECT_NAME:-qModMaster}"
+PROJECT_VERSION="${PROJECT_VERSION:-1.0.0}"
+BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
+DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist}"
+DEPLOY_DIR="${DEPLOY_DIR:-${ROOT_DIR}/deploy}"
+SRC_DIR="${SRC_DIR:-${ROOT_DIR}}"
+
+APP_NAME="${PROJECT_NAME}"
+
+DESKTOP_FILE="${DIST_DIR}/${APP_NAME}.desktop"
+ICON_FILE="${DIST_DIR}/${APP_NAME}.png"
+
+# Runtime files copied alongside the binary. Default excludes the Windows-only
+# .manifest; projects can extend via deploy.conf.
+DEFAULT_RUNTIME_FILES=("ManModbus" "qModMaster.ini")
+RUNTIME_FILES=("${RUNTIME_FILES[@]:-${DEFAULT_RUNTIME_FILES[@]}}")
+
+# Desktop file fields
+DESKTOP_NAME="${DESKTOP_NAME:-${PROJECT_NAME}}"
+DESKTOP_GENERIC_NAME="${DESKTOP_GENERIC_NAME:-${PROJECT_NAME}}"
+DESKTOP_COMMENT="${DESKTOP_COMMENT:-Qt 6 application}"
+DESKTOP_CATEGORIES="${DESKTOP_CATEGORIES:-Utility;}"
+
+# Icon candidates (first existing file wins)
+ICON_CANDIDATES=(
+    "${SRC_DIR}/icons/connect-24.png"
+    "${SRC_DIR}/icons/ethernet-port-16.png"
+    "${SRC_DIR}/icons/plug-connect-16.png"
+)
+
+#-----------------------------------------------------------------------------
+# Helpers
+#-----------------------------------------------------------------------------
+log() { printf '[deploy] %s\n' "$*"; }
+die() { printf '[deploy] ERROR: %s\n' "$*" >&2; exit 1; }
+
+require_tool() {
+    command -v "$1" >/dev/null 2>&1 || die "Required tool not found: $1 ($2)"
+}
+
+#-----------------------------------------------------------------------------
+# Parse arguments
+#-----------------------------------------------------------------------------
+FORMAT="appimage"
+QT_DIR=""
+QT_VERSION=""
+FORCE=0
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --format=*)
+            FORMAT="${1#*=}"
+            shift
+            ;;
+        --format)
+            FORMAT="${2:-}"
+            shift 2
+            ;;
+        --qt-dir=*)
+            QT_DIR="${1#*=}"
+            shift
+            ;;
+        --qt-dir)
+            QT_DIR="${2:-}"
+            shift 2
+            ;;
+        --qt-version=*)
+            QT_VERSION="${1#*=}"
+            shift
+            ;;
+        --qt-version)
+            QT_VERSION="${2:-}"
+            shift 2
+            ;;
+        --force)
+            FORCE=1
+            shift
+            ;;
+        --help|-h)
+            cat <<EOF
+Usage: $0 [--format=appimage|zip|all] [--qt-dir=PATH] [--qt-version=5|6] [--force]
+
+Formats:
+  appimage  linuxdeploy AppImage (default)
+  zip       generic zip of dist/bin/ + runtime files
+  all       both appimage and zip
+
+Options:
+  --qt-dir=PATH     Explicit Qt installation directory
+  --qt-version=5|6  Force Qt major version toolchain (qtpaths vs qtpaths6)
+  --force           Overwrite existing artifacts
+  --help            Show this help
+EOF
+            exit 0
+            ;;
+        *) die "Unknown argument: $1" ;;
+    esac
+done
+
+#-----------------------------------------------------------------------------
+# Detect architecture
+#-----------------------------------------------------------------------------
+HOST_ARCH="$(uname -m)"
+case "$HOST_ARCH" in
+    x86_64) DEPLOY_ARCH="x86_64" ;;
+    aarch64|arm64) DEPLOY_ARCH="aarch64" ;;
+    *) die "Unsupported architecture: $HOST_ARCH" ;;
 esac
 
-echo "Target architecture: $ARCH_NAME"
+APP_DIR="${DIST_DIR}/${APP_NAME}-${DEPLOY_ARCH}.AppDir"
+APPIMAGE_OUT="${DIST_DIR}/${PROJECT_NAME}-v${PROJECT_VERSION}-${DEPLOY_ARCH}.AppImage"
+ZIP_OUT="${DIST_DIR}/${PROJECT_NAME}-v${PROJECT_VERSION}-${DEPLOY_ARCH}.zip"
 
-# --- Pre-checks ---
-if [[ ! -f "$DIST_DIR/bin/$APP_NAME" ]]; then
-    echo "ERROR: $DIST_DIR/bin/$APP_NAME not found. Run 'cmake --install build' first." >&2
-    exit 1
+log "Host architecture: ${HOST_ARCH} (deploy arch: ${DEPLOY_ARCH})"
+log "Project: ${PROJECT_NAME} v${PROJECT_VERSION}"
+log "Format(s): ${FORMAT}"
+
+#-----------------------------------------------------------------------------
+# Validate requested format
+#-----------------------------------------------------------------------------
+case "$FORMAT" in
+    appimage|zip|all) ;;
+    *) die "Invalid format: ${FORMAT} (use appimage, zip, or all)" ;;
+esac
+
+#-----------------------------------------------------------------------------
+# Prerequisites
+#-----------------------------------------------------------------------------
+require_tool cmake "CMake >= 3.22"
+require_tool ninja "Ninja build system"
+
+if [[ "$FORMAT" == "zip" || "$FORMAT" == "all" ]]; then
+    require_tool zip "zip (for generic Linux packages)"
 fi
 
-# --- Extract version from project() line in CMakeLists.txt ---
-VERSION=$(grep -oE 'project\([^)]*VERSION\s+[0-9.]+' "$PROJECT_DIR/CMakeLists.txt" \
-    | grep -oE '[0-9.]+' | head -1)
-if [[ -z "$VERSION" ]]; then
-    echo "ERROR: Could not extract version from CMakeLists.txt project() line." >&2
-    exit 1
+#-----------------------------------------------------------------------------
+# Locate Qt installation and pick qtpaths binary
+#-----------------------------------------------------------------------------
+if [[ -n "$QT_DIR" && -d "$QT_DIR" ]]; then
+    QT_INSTALL_DIR="$QT_DIR"
+else
+    QT_INSTALL_DIR=""
 fi
 
-echo "Validating shared library dependencies..."
-MISSING=$(ldd "$DIST_DIR/bin/$APP_NAME" 2>/dev/null | grep "not found" || true)
-if [[ -n "$MISSING" ]]; then
-    echo "WARNING: Missing libraries:"
-    echo "$MISSING"
-    exit 1
-fi
-echo "  All dependencies present."
-
-# --- Copy project files needed at runtime ---
-echo "Copying runtime project files..."
-if [[ -d "$PROJECT_DIR/ManModbus" ]]; then
-    rm -rf "$DIST_DIR/bin/ManModbus"
-    cp -r "$PROJECT_DIR/ManModbus" "$DIST_DIR/bin/ManModbus"
-    echo "  Copied ManModbus/"
-fi
-if [[ -f "$PROJECT_DIR/qModMaster.ini" ]]; then
-    cp "$PROJECT_DIR/qModMaster.ini" "$DIST_DIR/bin/"
-    echo "  Copied qModMaster.ini"
-fi
-if [[ -f "$PROJECT_DIR/qModmaster.exe.manifest" ]]; then
-    cp "$PROJECT_DIR/qModmaster.exe.manifest" "$DIST_DIR/bin/"
-    echo "  Copied qModmaster.exe.manifest"
-fi
-
-# --- AppImage: standalone format for Linux ---
-# AppImage bundles Qt libraries, plugins, QML, and project files into a single
-# distributable file that runs on most Linux distributions without installation
-# or system Qt dependencies.
-if [[ "${1:-}" == "--appimage" ]]; then
-    APPDIR="$DIST_DIR/${APP_NAME}-${ARCH_NAME}.AppDir"
-    rm -rf "$APPDIR"
-    mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/share/icons/hicolor/256x256/apps"
-
-    cp "$DIST_DIR/bin/$APP_NAME" "$APPDIR/usr/bin/$APP_NAME"
-    cp -r "$DIST_DIR/lib/"* "$APPDIR/usr/lib/" 2>/dev/null || true
-    cp -r "$DIST_DIR/plugins/"* "$APPDIR/usr/lib/" 2>/dev/null || true
-    cp -r "$DIST_DIR/qml/"* "$APPDIR/usr/lib/" 2>/dev/null || true
-    cp "$DIST_DIR/bin/qt.conf" "$APPDIR/usr/bin/" 2>/dev/null || true
-
-    # Bundle project files into AppDir
-    if [[ -d "$DIST_DIR/bin/ManModbus" ]]; then
-        cp -r "$DIST_DIR/bin/ManModbus" "$APPDIR/usr/bin/ManModbus"
+# Pick qtpaths based on requested/available Qt version
+QTPATHS_BIN=""
+if [[ -z "$QT_VERSION" ]]; then
+    if command -v qtpaths6 >/dev/null 2>&1; then
+        QTPATHS_BIN="qtpaths6"
+        QT_VERSION="6"
+    elif command -v qtpaths >/dev/null 2>&1; then
+        QTPATHS_BIN="qtpaths"
+        QT_VERSION="5"
     fi
-    if [[ -f "$DIST_DIR/bin/qModMaster.ini" ]]; then
-        cp "$DIST_DIR/bin/qModMaster.ini" "$APPDIR/usr/bin/"
-    fi
+elif [[ "$QT_VERSION" == "6" ]]; then
+    QTPATHS_BIN="qtpaths6"
+elif [[ "$QT_VERSION" == "5" ]]; then
+    QTPATHS_BIN="qtpaths"
+else
+    die "Invalid --qt-version: ${QT_VERSION} (use 5 or 6)"
+fi
 
-    ICON_SRC="$PROJECT_DIR/resources/${APP_NAME}.png"
-    HAS_ICON=0
-    if [[ -f "$ICON_SRC" ]]; then
-        cp "$ICON_SRC" "$APPDIR/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
-        HAS_ICON=1
+if [[ -n "$QTPATHS_BIN" && -z "$QT_INSTALL_DIR" ]]; then
+    QT_INSTALL_DIR="$("$QTPATHS_BIN" --install 2>/dev/null || true)"
+fi
+
+[[ -n "$QTPATHS_BIN" ]] || die "qtpaths not found; install Qt or pass --qt-dir"
+
+log "Using Qt ${QT_VERSION} toolchain (${QTPATHS_BIN})"
+[[ -n "$QT_INSTALL_DIR" ]] && log "Qt install dir: ${QT_INSTALL_DIR}"
+
+#-----------------------------------------------------------------------------
+# Locate linuxdeploy AppImages (deploy/ preferred, fall back to dist/)
+#-----------------------------------------------------------------------------
+LINUXDEPLOY=""
+LINUXDEPLOY_QT=""
+
+for cand_dir in "${DEPLOY_DIR}" "${DIST_DIR}"; do
+    if [[ -f "${cand_dir}/linuxdeploy-${DEPLOY_ARCH}.AppImage" ]]; then
+        LINUXDEPLOY="${cand_dir}/linuxdeploy-${DEPLOY_ARCH}.AppImage"
+    fi
+    if [[ -f "${cand_dir}/linuxdeploy-plugin-qt-${DEPLOY_ARCH}.AppImage" ]]; then
+        LINUXDEPLOY_QT="${cand_dir}/linuxdeploy-plugin-qt-${DEPLOY_ARCH}.AppImage"
+    fi
+    if [[ -n "$LINUXDEPLOY" && -n "$LINUXDEPLOY_QT" ]]; then
+        break
+    fi
+done
+
+# Validate arch match between host and tool
+if [[ -n "$LINUXDEPLOY" ]]; then
+    TOOL_ARCH_FILE="$(basename "$LINUXDEPLOY")"
+    if [[ "$TOOL_ARCH_FILE" != *"-${DEPLOY_ARCH}.AppImage" ]]; then
+        die "Architecture mismatch: host is ${DEPLOY_ARCH} but linuxdeploy tool is ${TOOL_ARCH_FILE}"
+    fi
+fi
+
+if [[ "$FORMAT" == "appimage" || "$FORMAT" == "all" ]]; then
+    [[ -n "$LINUXDEPLOY" ]] || die "linuxdeploy-${DEPLOY_ARCH}.AppImage not found in deploy/ or dist/"
+    [[ -n "$LINUXDEPLOY_QT" ]] || die "linuxdeploy-plugin-qt-${DEPLOY_ARCH}.AppImage not found in deploy/ or dist/"
+    chmod +x "$LINUXDEPLOY" "$LINUXDEPLOY_QT" 2>/dev/null || true
+fi
+
+#-----------------------------------------------------------------------------
+# Step 1: Build and install to dist/
+#-----------------------------------------------------------------------------
+log "Configuring and building in Release mode (install prefix: ${DIST_DIR})"
+cmake -S "${SRC_DIR}" -B "${BUILD_DIR}" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="${DIST_DIR}" \
+    -G Ninja >/dev/null
+
+cmake --build "${BUILD_DIR}" --config Release >/dev/null
+log "Build complete."
+
+log "Installing to ${DIST_DIR}/"
+cmake --install "${BUILD_DIR}" --prefix "${DIST_DIR}" >/dev/null
+
+BINARY_PATH="${DIST_DIR}/bin/${APP_NAME}"
+[[ -x "$BINARY_PATH" ]] || die "Installed binary not found: ${BINARY_PATH}"
+
+#-----------------------------------------------------------------------------
+# Step 2: Copy runtime project files into dist/bin/
+#-----------------------------------------------------------------------------
+log "Copying runtime project files into ${DIST_DIR}/bin/"
+for f in "${RUNTIME_FILES[@]}"; do
+    src="${SRC_DIR}/${f}"
+    if [[ -e "$src" ]]; then
+        cp -r "$src" "${DIST_DIR}/bin/"
+        log "  copied $f"
     else
-        # Create a minimal valid 256x256 blue PNG icon as default
-        python3 -c "
-import struct, zlib, binascii
-w, h = 256, 256
-png = b'\x89PNG\r\n\x1a\n'
-ihdr = struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)
-png += struct.pack('>I', 13) + b'IHDR' + ihdr + struct.pack('>I', binascii.crc32(b'IHDR'+ihdr) & 0xFFFFFFFF)
-raw = bytearray()
-for _ in range(h):
-    raw.append(0)
-    raw.extend(b'\x00\x00\xff' * w)
-comp = zlib.compress(bytes(raw))
-png += struct.pack('>I', len(comp)) + b'IDAT' + comp + struct.pack('>I', binascii.crc32(b'IDAT'+comp) & 0xFFFFFFFF)
-png += struct.pack('>I', 0) + b'IEND' + struct.pack('>I', binascii.crc32(b'IEND') & 0xFFFFFFFF)
-open('$APPDIR/share/icons/hicolor/256x256/apps/${APP_NAME}.png', 'wb').write(png)
-" 2>/dev/null && HAS_ICON=1
+        log "  (skip, not found) $f"
     fi
+done
 
-    cat > "$APPDIR/${APP_NAME}.desktop" <<EOF
+#-----------------------------------------------------------------------------
+# Step 3: Build artifacts by format
+#-----------------------------------------------------------------------------
+
+if [[ "$FORMAT" == "appimage" || "$FORMAT" == "all" ]]; then
+    #-----------------------------------------------------------------------------
+    # Step 3a: AppImage via linuxdeploy
+    #-----------------------------------------------------------------------------
+    log "Building AppImage with linuxdeploy (arch: ${DEPLOY_ARCH})"
+
+    rm -rf "$APP_DIR"
+    mkdir -p \
+        "$APP_DIR/usr/bin" \
+        "$APP_DIR/usr/lib" \
+        "$APP_DIR/usr/share/applications" \
+        "$APP_DIR/usr/share/icons/hicolor/24x24/apps"
+
+    # Copy installed app into AppDir
+    cp -r "${DIST_DIR}/bin/." "${APP_DIR}/usr/bin/"
+
+    # Desktop file
+    cat > "${DESKTOP_FILE}" <<EOF
 [Desktop Entry]
 Type=Application
-Name=$APP_NAME
-Exec=$APP_NAME
+Name=${DESKTOP_NAME}
+GenericName=${DESKTOP_GENERIC_NAME}
+Comment=${DESKTOP_COMMENT}
+Exec=${APP_NAME}
+Icon=${APP_NAME}
+Terminal=false
+Categories=${DESKTOP_CATEGORIES}
 EOF
-    if [[ $HAS_ICON -eq 1 ]]; then
-        echo "Icon=$APP_NAME" >> "$APPDIR/${APP_NAME}.desktop"
-    fi
-    echo "Categories=Utility;" >> "$APPDIR/${APP_NAME}.desktop"
 
-    LINUXDEPLOY="$PROJECT_DIR/deploy/linuxdeploy-${ARCH_NAME}.AppImage"
-    QT_PLUGIN="$PROJECT_DIR/deploy/linuxdeploy-plugin-qt-${ARCH_NAME}.AppImage"
-
-    # Allow tools to be placed in dist/ as well as deploy/
-    if [[ ! -f "$LINUXDEPLOY" && -f "$DIST_DIR/linuxdeploy-${ARCH_NAME}.AppImage" ]]; then
-        LINUXDEPLOY="$DIST_DIR/linuxdeploy-${ARCH_NAME}.AppImage"
-    fi
-    if [[ ! -f "$QT_PLUGIN" && -f "$DIST_DIR/linuxdeploy-plugin-qt-${ARCH_NAME}.AppImage" ]]; then
-        QT_PLUGIN="$DIST_DIR/linuxdeploy-plugin-qt-${ARCH_NAME}.AppImage"
+    if [[ -f "$DESKTOP_FILE" ]]; then
+        cp "$DESKTOP_FILE" "${APP_DIR}/usr/share/applications/${APP_NAME}.desktop"
     fi
 
-    if [[ ! -f "$LINUXDEPLOY" || ! -f "$QT_PLUGIN" ]]; then
-        echo "WARNING: linuxdeploy tools not found for $ARCH_NAME in deploy/ or dist/. Skipping AppImage." >&2
-        echo "  Download linuxdeploy-${ARCH_NAME}.AppImage and linuxdeploy-plugin-qt-${ARCH_NAME}.AppImage to produce a standalone AppImage."
-        exit 0
-    fi
+    # Icon
+    ICON_SRC=""
+    for cand in "${ICON_CANDIDATES[@]}"; do
+        if [[ -f "$cand" ]]; then
+            ICON_SRC="$cand"
+            break
+        fi
+    done
 
-    chmod +x "$LINUXDEPLOY" "$QT_PLUGIN"
-
-    # Extract both AppImages to temp dirs to avoid nested AppImage/FUSE issues
-    TMPDIR=$(mktemp -d)
-    trap "rm -rf $TMPDIR" EXIT
-
-    echo "Extracting linuxdeploy tools..."
-    "$LINUXDEPLOY" --appimage-extract > /dev/null 2>&1
-    mv squashfs-root "$TMPDIR/linuxdeploy-root"
-
-    "$QT_PLUGIN" --appimage-extract > /dev/null 2>&1
-    mv squashfs-root "$TMPDIR/plugin-root"
-
-    # Install Qt plugin into linuxdeploy's plugin directory structure
-    # (symlinks in usr/bin/ pointing to plugins/<name>/usr/bin/<name>)
-    mkdir -p "$TMPDIR/linuxdeploy-root/plugins/linuxdeploy-plugin-qt/usr/bin"
-    cp "$TMPDIR/plugin-root/usr/bin/linuxdeploy-plugin-qt" \
-       "$TMPDIR/linuxdeploy-root/plugins/linuxdeploy-plugin-qt/usr/bin/"
-    ln -sf ../../plugins/linuxdeploy-plugin-qt/usr/bin/linuxdeploy-plugin-qt \
-       "$TMPDIR/linuxdeploy-root/usr/bin/linuxdeploy-plugin-qt"
-
-    # patchelf is needed by the Qt plugin to fix RPATHs
-    export PATH="$TMPDIR/plugin-root/usr/bin:$PATH"
-
-    # Build the icon-file argument conditionally (only if icon exists)
-    ICON_FILE="$APPDIR/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
-    ICON_ARG=""
-    if [[ -f "$ICON_FILE" ]]; then
-        ICON_ARG="--icon-file $ICON_FILE"
-    fi
-
-    echo "Building standalone AppImage for $ARCH_NAME..."
-    "$TMPDIR/linuxdeploy-root/AppRun" \
-        --appdir "$APPDIR" \
-        --plugin qt \
-        --desktop-file "$APPDIR/${APP_NAME}.desktop" \
-        ${ICON_ARG} \
-        --output appimage
-
-    # linuxdeploy writes the AppImage to the current working directory
-    mv "${APP_NAME}-${ARCH_NAME}.AppImage" "$DIST_DIR/${APP_NAME}-v${VERSION}-${ARCH_NAME}.AppImage" 2>/dev/null || true
-
-    FINAL="$DIST_DIR/${APP_NAME}-v${VERSION}-${ARCH_NAME}.AppImage"
-    if [[ -f "$FINAL" ]]; then
-        chmod +x "$FINAL"
-        echo "✅ AppImage created: $FINAL"
-        echo "  Size: $(du -h "$FINAL" | cut -f1)"
+    if [[ -n "$ICON_SRC" ]]; then
+        cp "$ICON_SRC" "${ICON_FILE}"
+        cp "${ICON_FILE}" "${APP_DIR}/usr/share/icons/hicolor/24x24/apps/${APP_NAME}.png"
+        log "  icon: $ICON_SRC -> hicolor/24x24/apps/${APP_NAME}.png"
     else
-        echo "ERROR: AppImage was not created at $FINAL" >&2
-        exit 1
+        log "  (no icon found, proceeding without icon)"
+        ICON_FILE=""
     fi
-    echo "  AppImage is suitable for standalone Linux distribution: it bundles Qt"
-    echo "  libraries, plugins, QML, and project files into a single executable file."
+
+    # Place Qt plugin where linuxdeploy discovers it
+    PLUGIN_DIR="${APP_DIR}/plugins/qt"
+    mkdir -p "$PLUGIN_DIR"
+    cp "$LINUXDEPLOY_QT" "$PLUGIN_DIR/"
+
+    # Run linuxdeploy
+    LINUXDEPLOY_ARGS=(
+        --appdir "$APP_DIR"
+        --output appimage
+        --plugin qt
+        --desktop-file "${APP_DIR}/usr/share/applications/${APP_NAME}.desktop"
+    )
+
+    if [[ -n "$ICON_FILE" && -f "${APP_DIR}/usr/share/icons/hicolor/24x24/apps/${APP_NAME}.png" ]]; then
+        LINUXDEPLOY_ARGS+=(--icon-file "${APP_DIR}/usr/share/icons/hicolor/24x24/apps/${APP_NAME}.png")
+    fi
+
+    if [[ -n "$QT_INSTALL_DIR" && -d "$QT_INSTALL_DIR" ]]; then
+        LINUXDEPLOY_ARGS+=(--qt-dir "$QT_INSTALL_DIR")
+    fi
+
+    log "Running linuxdeploy with plugin qt..."
+    export APPDIR="$APP_DIR"
+    "$LINUXDEPLOY" "${LINUXDEPLOY_ARGS[@]}"
+
+    # Move output to final artifact path
+    log "Finalizing AppImage artifact"
+    shopt -s nullglob
+    candidates=(
+        "${DIST_DIR}"/${PROJECT_NAME}-*.AppImage
+        "${DIST_DIR}"/${PROJECT_NAME}.AppImage
+        "${ROOT_DIR}"/${PROJECT_NAME}-*.AppImage
+        "${ROOT_DIR}"/${PROJECT_NAME}.AppImage
+        "${APP_DIR}"/*.AppImage
+    )
+    shopt -u nullglob
+
+    found=""
+    for c in "${candidates[@]}"; do
+        if [[ -f "$c" ]]; then
+            found="$c"
+            break
+        fi
+    done
+
+    if [[ -n "$found" ]]; then
+        mv "$found" "$APPIMAGE_OUT"
+    fi
+
+    [[ -f "$APPIMAGE_OUT" ]] || die "AppImage was not produced: $APPIMAGE_OUT"
+
+    chmod +x "$APPIMAGE_OUT"
+    log "AppImage created: $APPIMAGE_OUT"
+    log "Size: $(du -h "$APPIMAGE_OUT" | cut -f1)"
+
+    # Cleanup AppDir
+    rm -rf "$APP_DIR"
 fi
+
+if [[ "$FORMAT" == "zip" || "$FORMAT" == "all" ]]; then
+    #-----------------------------------------------------------------------------
+    # Step 3b: Generic ZIP package
+    #-----------------------------------------------------------------------------
+    log "Building ZIP package (arch: ${DEPLOY_ARCH})"
+
+    if [[ -f "$ZIP_OUT" && $FORCE -eq 0 ]]; then
+        die "ZIP artifact already exists: $ZIP_OUT (use --force to overwrite)"
+    fi
+
+    # Stage files into a temp dir, then zip
+    STAGE_DIR="$(mktemp -d)"
+    trap 'rm -rf "$STAGE_DIR"' EXIT
+
+    mkdir -p "${STAGE_DIR}/bin"
+    cp -r "${DIST_DIR}/bin/." "${STAGE_DIR}/bin/"
+
+    ZIP_CMD=(zip -r "$ZIP_OUT" bin)
+    (cd "$STAGE_DIR" && "${ZIP_CMD[@]}" >/dev/null)
+
+    [[ -f "$ZIP_OUT" ]] || die "ZIP was not produced: $ZIP_OUT"
+    log "ZIP created: $ZIP_OUT"
+    log "Size: $(du -h "$ZIP_OUT" | cut -f1)"
+fi
+
+#-----------------------------------------------------------------------------
+# Done
+#-----------------------------------------------------------------------------
+log "Done. Artifacts in ${DIST_DIR}/"
