@@ -1,4 +1,5 @@
 #include <QDebug>
+#include <errno.h>
 #include "eutils.h"
 
 EUtils::EUtils()
@@ -84,7 +85,7 @@ QString EUtils::libmodbus_strerror(int errnum)
     switch (errnum) {
 
         case EINVAL:
-            return "Protocol context is NULL";
+            return "Invalid argument (invalid socket descriptor or parameter)";
 
         case ETIMEDOUT:
             return "Timeout";
@@ -94,6 +95,15 @@ QString EUtils::libmodbus_strerror(int errnum)
 
         case ECONNREFUSED:
             return "Connection refused";
+
+        case EADDRNOTAVAIL:
+            return "Address not available";
+
+        case ENETUNREACH:
+            return "Network unreachable";
+
+        case EHOSTUNREACH:
+            return "Host unreachable";
 
         case EPIPE:
             return "Socket error";
