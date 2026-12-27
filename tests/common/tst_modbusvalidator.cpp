@@ -138,11 +138,13 @@ void TestModbusValidator::floatQuantityRules()
 void TestModbusValidator::rtuParameterValidation()
 {
     QVERIFY(ModbusValidator::validateRtu(QStringLiteral("/dev/ttyS0"), 9600, QChar('N'),
-                                         8, 1, 0).valid);
+                                         8, 1, 1).valid);
     QVERIFY(ModbusValidator::validateRtu(QStringLiteral("/dev/ttyUSB0"), 115200, QChar('E'),
                                          7, 2, 5).valid);
     QVERIFY(ModbusValidator::validateRtu(QStringLiteral("/dev/ttyS0"), 9600, QChar('O'),
-                                         5, 1, 0).valid);
+                                         5, 1, 1).valid);
+    QVERIFY(!ModbusValidator::validateRtu(QStringLiteral("/dev/ttyS0"), 9600, QChar('N'),
+                                          8, 1, 0).valid);
     QVERIFY(!ModbusValidator::validateRtu(QStringLiteral("/dev/ttyS0"), 9600, QChar('n'),
                                           8, 1, 0).valid);
     QVERIFY(!ModbusValidator::validateRtu(QStringLiteral("/dev/ttyS0"), 9600, QChar('e'),
@@ -191,9 +193,10 @@ void TestModbusValidator::tcpValidationAndIPv4Normalization()
     QVERIFY(!ModbusValidator::normalizeIPv4(QString(), &normalized));
     QVERIFY(!ModbusValidator::normalizeIPv4(QStringLiteral("   "), &normalized));
 
-    QVERIFY(ModbusValidator::validateTcp(QStringLiteral("127.0.0.1"), 502, 0).valid);
-    QVERIFY(ModbusValidator::validateTcp(QStringLiteral("127.000.000.001"), 1, 0).valid);
+    QVERIFY(ModbusValidator::validateTcp(QStringLiteral("127.0.0.1"), 502, 1).valid);
+    QVERIFY(ModbusValidator::validateTcp(QStringLiteral("127.000.000.001"), 1, 1).valid);
     QVERIFY(ModbusValidator::validateTcp(QStringLiteral("192.168.1.10"), 65535, 5).valid);
+    QVERIFY(!ModbusValidator::validateTcp(QStringLiteral("127.0.0.1"), 502, 0).valid);
     QVERIFY(!ModbusValidator::validateTcp(QStringLiteral("127.0.0.1"), 0, 0).valid);
     QVERIFY(!ModbusValidator::validateTcp(QStringLiteral("127.0.0.1"), 65536, 0).valid);
     QVERIFY(!ModbusValidator::validateTcp(QStringLiteral("127.0.0.1"), 502, -1).valid);

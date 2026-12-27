@@ -508,6 +508,8 @@ void TestRtuReadFunctions::noContextRejectsWithoutIoOrRefresh()
     adapter->modbusTransaction();
 
     QCOMPARE(errorSpy.count(), 1);
+    QVERIFY(errorSpy.at(0).at(0).toString().contains(QStringLiteral("protocol context"),
+                                                     Qt::CaseInsensitive));
     QCOMPARE(refreshSpy.count(), 0);
     QCOMPARE(busySpy.count(), 0);
     QCOMPARE(adapter->packets(), 0);

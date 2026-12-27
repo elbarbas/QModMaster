@@ -95,16 +95,16 @@ void TestTcpConnection::connectParametersIPv4NormalizationAndObserver()
     QCOMPARE(info->timeoutSec, uint32_t(3));
     QCOMPARE(info->timeoutUsec, uint32_t(0));
 
-    // Zero timeout and whitespace-padded IPv4 with leading zeroes.
+    // Minimum timeout and whitespace-padded IPv4 with leading zeroes.
     adapter->modbusDisConnect();
     fake.clearFailures();
-    m_fixture->connectTcp(QStringLiteral(" 192.168.001.010 "), 502, 0);
+    m_fixture->connectTcp(QStringLiteral(" 192.168.001.010 "), 502, 1);
     QVERIFY(adapter->isConnected());
     QCOMPARE(adapter->endpoint(), QStringLiteral("192.168.1.10:502"));
-    const auto zeroTimeout = fake.lastOperation(OpType::SetResponseTimeout);
-    QVERIFY(zeroTimeout != nullptr);
-    QCOMPARE(zeroTimeout->value, 0);
-    QCOMPARE(zeroTimeout->second, 0);
+    const auto minTimeout = fake.lastOperation(OpType::SetResponseTimeout);
+    QVERIFY(minTimeout != nullptr);
+    QCOMPARE(minTimeout->value, 1);
+    QCOMPARE(minTimeout->second, 0);
     QCOMPARE(QString::fromStdString(fake.lastOperation(OpType::CreateTcp)->text),
              QStringLiteral("192.168.1.10"));
     QCOMPARE(fake.lastOperation(OpType::CreateTcp)->value, 502);
@@ -149,6 +149,7 @@ void TestTcpConnection::connectValidationRejectsBeforeIo()
         {QStringLiteral("abc"), 502, 1},
         {QStringLiteral("127.0.0.1"), 0, 1},
         {QStringLiteral("127.0.0.1"), 65536, 1},
+        {QStringLiteral("127.0.0.1"), 502, 0},
         {QStringLiteral("127.0.0.1"), 502, -1}
     };
 

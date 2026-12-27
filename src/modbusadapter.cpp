@@ -141,7 +141,12 @@ void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int d
     }
 
     modbus_set_error_recovery(m_modbus, MODBUS_ERROR_RECOVERY_PROTOCOL);
-    modbus_set_response_timeout(m_modbus, static_cast<uint32_t>(timeOut), 0);
+    if (modbus_set_response_timeout(m_modbus, static_cast<uint32_t>(timeOut), 0) == -1) {
+        const int savedErrno = errno;
+        QLOG_WARN() << "connect_warning stage=response_timeout timeout_s=" << timeOut
+                    << "errno=" << savedErrno
+                    << "error=\"" << EUtils::libmodbus_strerror(savedErrno) << '"';
+    }
     modbus_set_observe_callback(m_modbus, &busMonitorTrampoline, this);
     if (QsLogging::Logger::instance().loggingLevel() <= QsLogging::DebugLevel)
         modbus_set_debug(m_modbus, 1);
@@ -205,7 +210,12 @@ void ModbusAdapter::modbusConnectTCP(QString ip, int port, int timeOut)
     }
 
     modbus_set_error_recovery(m_modbus, MODBUS_ERROR_RECOVERY_PROTOCOL);
-    modbus_set_response_timeout(m_modbus, static_cast<uint32_t>(timeOut), 0);
+    if (modbus_set_response_timeout(m_modbus, static_cast<uint32_t>(timeOut), 0) == -1) {
+        const int savedErrno = errno;
+        QLOG_WARN() << "connect_warning stage=response_timeout timeout_s=" << timeOut
+                    << "errno=" << savedErrno
+                    << "error=\"" << EUtils::libmodbus_strerror(savedErrno) << '"';
+    }
     modbus_set_observe_callback(m_modbus, &busMonitorTrampoline, this);
     if (QsLogging::Logger::instance().loggingLevel() <= QsLogging::DebugLevel)
         modbus_set_debug(m_modbus, 1);
@@ -272,6 +282,26 @@ QString ModbusAdapter::endpoint() const
 bool ModbusAdapter::isPolling() const
 {
     return m_pollTimer != NULL && m_pollTimer->isActive();
+}
+
+bool ModbusAdapter::validateProtocolContext(const char *operation, int functionCode,
+                                            int slave, int startAddress, int noOfItems)
+{
+    const bool modeValid = (m_ModBusMode == EUtils::RTU || m_ModBusMode == EUtils::TCP);
+    if (m_modbus != NULL && m_connected && modeValid)
+        return true;
+
+    QLOG_ERROR() << "protocol_context_invalid operation=" << operation
+                 << "context=" << static_cast<const void *>(m_modbus)
+                 << "connected=" << m_connected
+                 << "mode=" << m_ModBusMode
+                 << "endpoint=" << m_endpoint
+                 << "slave=" << slave
+                 << "function_code=0x" << QString::number(functionCode, 16)
+                 << "start_addr=" << startAddress << "count=" << noOfItems;
+    emit errorOccurred(tr("Not connected to a Modbus device. "
+                          "The Modbus protocol context is invalid."));
+    return false;
 }
 
 bool ModbusAdapter::validateWritePayload(QString *error) const
@@ -377,13 +407,9 @@ void ModbusAdapter::modbusTransaction()
         }
     }
 
-    if (m_modbus == NULL || !m_connected) {
-        const QString message = tr("Not connected to a Modbus device.");
-        QLOG_ERROR() << "transaction_rejected reason=not_connected function_code=0x"
-                     << QString::number(m_functionCode,16);
-        emit errorOccurred(message);
+    if (!validateProtocolContext("transaction", m_functionCode, m_slave,
+                                 m_startAddr, m_numOfRegs))
         return;
-    }
 
     m_packets += 1;
     emit transactionBusyChanged(true);
@@ -404,14 +430,8 @@ void ModbusAdapter::modbusTransaction()
 
 bool ModbusAdapter::modbusReadData(int slave, int functionCode, int startAddress, int noOfItems)
 {
-    if (m_modbus == NULL) {
-        QLOG_ERROR() << "read_failed reason=not_connected slave=" << slave
-                     << "function_code=0x" << QString::number(functionCode,16)
-                     << "start_addr=" << startAddress << "count=" << noOfItems
-                     << "endpoint=" << m_endpoint;
-        emit errorOccurred(tr("Not connected to a Modbus device."));
+    if (!validateProtocolContext("read", functionCode, slave, startAddress, noOfItems))
         return false;
-    }
 
     if (modbus_set_slave(m_modbus, slave) == -1) {
         const int savedErrno = errno;
@@ -533,14 +553,8 @@ bool ModbusAdapter::modbusReadData(int slave, int functionCode, int startAddress
 
 bool ModbusAdapter::modbusWriteData(int slave, int functionCode, int startAddress, int noOfItems)
 {
-    if (m_modbus == NULL) {
-        QLOG_ERROR() << "write_failed reason=not_connected slave=" << slave
-                     << "function_code=0x" << QString::number(functionCode,16)
-                     << "start_addr=" << startAddress << "count=" << noOfItems
-                     << "endpoint=" << m_endpoint;
-        emit errorOccurred(tr("Not connected to a Modbus device."));
+    if (!validateProtocolContext("write", functionCode, slave, startAddress, noOfItems))
         return false;
-    }
 
     if (modbus_set_slave(m_modbus, slave) == -1) {
         const int savedErrno = errno;
@@ -802,10 +816,9 @@ void ModbusAdapter::addItems()
         return;
     }
 
-    if (m_modbus == NULL) {
-        emit errorOccurred(tr("Not connected to a Modbus device."));
+    if (!validateProtocolContext("prewrite_read", readFunction, m_slave,
+                                 m_startAddr, m_numOfRegs))
         return;
-    }
 
     QLOG_DEBUG() << "prewrite_read function_code=" << m_functionCode << "slave=" << m_slave
                  << "start_addr=" << m_startAddr << "count=" << m_numOfRegs;

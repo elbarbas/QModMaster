@@ -806,10 +806,13 @@ void MainWindow::modbusScanCycle(bool value)
      //Start-Stop poll timer
      if (value){
          if (ui->spInterval->value() < m_modbusCommSettings->timeOut().toInt() * 1000 * 2){
-             mainWin->showUpInfoBar(tr("Scan rate  should be at least 2 * Timeout."), InfoBar::Error);
              QLOG_WARN() << "scan_rejected reason=interval_below_minimum interval_ms=" << ui->spInterval->value()
                          << "timeout_s=" << m_modbusCommSettings->timeOut()
                          << "required_at_least_ms=" << m_modbusCommSettings->timeOut().toInt() * 1000 * 2;
+             // Deselect scan mode; toggled(false) stops polling and restores the UI.
+             ui->actionScan->setChecked(false);
+             mainWin->showUpInfoBar(tr("Scan rate  should be at least 2 * Timeout."), InfoBar::Error);
+             return;
          }
          else {
              m_modbus->setScanRate(ui->spInterval->value());

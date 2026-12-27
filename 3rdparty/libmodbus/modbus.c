@@ -388,6 +388,11 @@ int _modbus_receive_msg(modbus_t *ctx, uint8_t *msg, msg_type_t msg_type)
     int wsa_err;
 #endif
 
+    if (ctx == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+
     if (ctx->debug) {
         if (msg_type == MSG_INDICATION) {
             printf("Waiting for an indication...\n");
@@ -403,16 +408,29 @@ int _modbus_receive_msg(modbus_t *ctx, uint8_t *msg, msg_type_t msg_type)
         return -1;
     }
 
-    /* Add a file descriptor to the set */
+    /* Add a file descriptor to the set.
+     *
+     * On Windows the RTU backend stores its serial HANDLE in w_ser.fd and
+     * never populates ctx->s (it stays -1 from _modbus_init_common), so
+     * validating ctx->s here would reject every Windows RTU receive with
+     * EINVAL before the backend select() is even called. The Windows RTU
+     * select implementation ignores rset, so only use ctx->s for backends
+     * that actually use it (POSIX and Windows TCP). */
     FD_ZERO(&rset);
-    if (ctx->s < 0 || ctx->s >= FD_SETSIZE) {
-        if (ctx->debug) {
-            fprintf(stderr, "ERROR Invalid socket descriptor %d\n", ctx->s);
+#if defined(_WIN32)
+    if (ctx->backend->backend_type != _MODBUS_BACKEND_TYPE_RTU) {
+#endif
+        if (ctx->s < 0 || ctx->s >= FD_SETSIZE) {
+            if (ctx->debug) {
+                fprintf(stderr, "ERROR Invalid socket descriptor %d\n", ctx->s);
+            }
+            errno = EINVAL;
+            return -1;
         }
-        errno = EINVAL;
-        return -1;
+        FD_SET(ctx->s, &rset);
+#if defined(_WIN32)
     }
-    FD_SET(ctx->s, &rset);
+#endif
 
     /* We need to analyse the message step by step.  At the first step, we want
      * to reach the function code because all packets contain this

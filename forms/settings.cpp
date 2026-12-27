@@ -11,6 +11,7 @@ Settings::Settings(QWidget *parent ,ModbusCommSettings *settings) :
 
     connect(ui->buttonBox,SIGNAL(accepted()),this,SLOT(changesAccepted()));
 
+    ui->sbResponseTimeout->setMinimum(1);
 }
 
 Settings::~Settings()

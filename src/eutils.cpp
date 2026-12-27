@@ -86,7 +86,7 @@ QString EUtils::libmodbus_strerror(int errnum)
     switch (errnum) {
 
         case EINVAL:
-            return "Protocol context is NULL";
+            return "Invalid argument";
 
         case ETIMEDOUT:
             return "Timeout";

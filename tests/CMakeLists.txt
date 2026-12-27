@@ -33,6 +33,17 @@ function(qmod_add_test name label)
 endfunction()
 
 qmod_add_test(tst_eutils common common/tst_eutils.cpp)
+add_executable(tst_libmodbus_rtu_receive libmodbus/tst_libmodbus_rtu_receive.cpp)
+target_link_libraries(tst_libmodbus_rtu_receive PRIVATE qmod_libmodbus)
+target_include_directories(tst_libmodbus_rtu_receive PRIVATE
+    ${PROJECT_SOURCE_DIR}/3rdparty/libmodbus
+)
+QMOD_LINK_QT(tst_libmodbus_rtu_receive Core Test)
+add_test(NAME tst_libmodbus_rtu_receive COMMAND tst_libmodbus_rtu_receive)
+set_tests_properties(tst_libmodbus_rtu_receive PROPERTIES
+    LABELS "libmodbus"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)
 qmod_add_test(tst_modbusvalidator common common/tst_modbusvalidator.cpp)
 qmod_add_test(tst_modbuscommsettings common common/tst_modbuscommsettings.cpp)
 qmod_add_test(tst_rawdatamodel common common/tst_rawdatamodel.cpp)

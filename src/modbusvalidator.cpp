@@ -98,8 +98,8 @@ ModbusValidator::Result ModbusValidator::validateRtu(const QString &port, int ba
         return Result::fail(QStringLiteral("Data bits must be between 5 and 8."));
     if (stopBits < 1 || stopBits > 2)
         return Result::fail(QStringLiteral("Stop bits must be 1 or 2."));
-    if (timeoutSeconds < 0)
-        return Result::fail(QStringLiteral("Timeout must not be negative."));
+    if (timeoutSeconds < 1)
+        return Result::fail(QStringLiteral("Timeout must be at least 1 second."));
 
     return Result::ok();
 }
@@ -111,8 +111,8 @@ ModbusValidator::Result ModbusValidator::validateTcp(const QString &ip, int port
         return Result::fail(QStringLiteral("Invalid IPv4 address."));
     if (port < 1 || port > 65535)
         return Result::fail(QStringLiteral("TCP port must be between 1 and 65535."));
-    if (timeoutSeconds < 0)
-        return Result::fail(QStringLiteral("Timeout must not be negative."));
+    if (timeoutSeconds < 1)
+        return Result::fail(QStringLiteral("Timeout must be at least 1 second."));
 
     return Result::ok();
 }

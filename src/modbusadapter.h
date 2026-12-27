@@ -47,6 +47,8 @@ private:
      bool modbusReadData(int slave, int functionCode, int startAddress, int noOfItems);
      bool modbusWriteData(int slave, int functionCode, int startAddress, int noOfItems);
      bool validateWritePayload(QString *error) const;
+     bool validateProtocolContext(const char *operation, int functionCode, int slave,
+                                  int startAddress, int noOfItems);
      bool m_connected;
      int m_ModBusMode;
      int m_slave;

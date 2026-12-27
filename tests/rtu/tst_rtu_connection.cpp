@@ -103,16 +103,16 @@ void TestRtuConnection::connectParametersAndObserver()
     QCOMPARE(info->timeoutSec, uint32_t(3));
     QCOMPARE(info->timeoutUsec, uint32_t(0));
 
-    // Zero timeout and whitespace-trimmed port are accepted.
+    // Minimum timeout and whitespace-trimmed port are accepted.
     adapter->modbusDisConnect();
     fake.clearFailures();
-    m_fixture->connectRtu(QStringLiteral(" /dev/ttyS2 "), 9600, QChar('N'), 8, 1, 0);
+    m_fixture->connectRtu(QStringLiteral(" /dev/ttyS2 "), 9600, QChar('N'), 8, 1, 1);
     QVERIFY(adapter->isConnected());
     QCOMPARE(adapter->endpoint(), QStringLiteral("/dev/ttyS2"));
-    const auto zeroTimeout = fake.lastOperation(OpType::SetResponseTimeout);
-    QVERIFY(zeroTimeout != nullptr);
-    QCOMPARE(zeroTimeout->value, 0);
-    QCOMPARE(zeroTimeout->second, 0);
+    const auto minTimeout = fake.lastOperation(OpType::SetResponseTimeout);
+    QVERIFY(minTimeout != nullptr);
+    QCOMPARE(minTimeout->value, 1);
+    QCOMPARE(minTimeout->second, 0);
     QCOMPARE(QString::fromStdString(fake.lastOperation(OpType::CreateRtu)->text),
              QStringLiteral("/dev/ttyS2"));
 }
@@ -164,6 +164,7 @@ void TestRtuConnection::connectValidationRejectsBeforeIo()
         {QStringLiteral("/dev/ttyS0"), 9600, QChar('N'), 9, 1, 1},
         {QStringLiteral("/dev/ttyS0"), 9600, QChar('N'), 8, 0, 1},
         {QStringLiteral("/dev/ttyS0"), 9600, QChar('N'), 8, 3, 1},
+        {QStringLiteral("/dev/ttyS0"), 9600, QChar('N'), 8, 1, 0},
         {QStringLiteral("/dev/ttyS0"), 9600, QChar('N'), 8, 1, -1}
     };
 

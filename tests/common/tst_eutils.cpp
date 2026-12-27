@@ -193,7 +193,7 @@ void TestEUtils::floatFormattingAndPrecision()
 
 void TestEUtils::errorStrings()
 {
-    QCOMPARE(EUtils::libmodbus_strerror(EINVAL), QStringLiteral("Protocol context is NULL"));
+    QCOMPARE(EUtils::libmodbus_strerror(EINVAL), QStringLiteral("Invalid argument"));
     QCOMPARE(EUtils::libmodbus_strerror(ETIMEDOUT), QStringLiteral("Timeout"));
     QCOMPARE(EUtils::libmodbus_strerror(ECONNRESET), QStringLiteral("Connection reset"));
     QCOMPARE(EUtils::libmodbus_strerror(ECONNREFUSED), QStringLiteral("Connection refused"));
