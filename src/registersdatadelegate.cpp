@@ -1,5 +1,4 @@
 #include "registersdatadelegate.h"
-#include "mainwindow.h"
 #include "QsLog.h"
 #include <QtDebug>
 #include <QPainter>
@@ -7,6 +6,16 @@
 #include <QLineEdit>
 
 #include "eutils.h"
+#include "modbusvalidator.h"
+
+RegistersDataDelegate::RegistersDataDelegate(QWidget *parent)
+    : QStyledItemDelegate(parent),
+      m_frmt(EUtils::Dec),
+      m_is16Bit(false),
+      m_isSigned(false),
+      m_floatPrecision(3)
+{
+}
 
 void RegistersDataDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
                           const QModelIndex &index) const
@@ -90,46 +99,35 @@ void RegistersDataDelegate::setModelData(QWidget *editor, QAbstractItemModel *mo
 
     if (m_frmt == EUtils::Bin && !m_is16Bit) {//Bin
         QSpinBox *spinBox = static_cast<QSpinBox*>(editor);
-        intVal = (spinBox->text()).toInt(&ok,m_frmt);
-        if (!ok) {
+        const QString text = spinBox->text().trimmed();
+        const ModbusValidator::Result check = ModbusValidator::validateCoilText(text, &intVal);
+        if (!check.valid) {
             QLOG_WARN() << "value_parse_failed raw=\"" << spinBox->text() << "\" row=" << index.row() << "column=" << index.column();
+            emit const_cast<RegistersDataDelegate *>(this)->validationError(check.error);
             return;
         }
         value = EUtils::formatValue(intVal, m_frmt, m_is16Bit, m_isSigned);
     }
     else if (m_frmt == EUtils::Float){ //Float
         QLineEdit *lineEdit = static_cast<QLineEdit*>(editor);
-        floatVal = (lineEdit->text()).toFloat(&ok);
-        if (!ok) {
+        const ModbusValidator::Result check = ModbusValidator::validateFloatText(lineEdit->text(), &floatVal);
+        if (!check.valid) {
             QLOG_WARN() << "value_parse_failed raw=\"" << lineEdit->text() << "\" row=" << index.row() << "column=" << index.column() << "format=float";
+            emit const_cast<RegistersDataDelegate *>(this)->validationError(check.error);
             return;
         }
         value = EUtils::formatValue32(floatVal, m_floatPrecision);
     }
     else { //Bin 16 Bit, Dec, Hex
         QLineEdit *lineEdit = static_cast<QLineEdit*>(editor);
-        intVal = (lineEdit->text()).toInt(&ok,m_frmt);
-        if (!ok) {
-            QLOG_WARN() << "value_parse_failed raw=\"" << lineEdit->text() << "\" row=" << index.row() << "column=" << index.column() << "format=" << m_frmt;
+        const ModbusValidator::Result check = ModbusValidator::validateRegisterText(
+                    lineEdit->text(), m_frmt, m_is16Bit, m_isSigned, &intVal);
+        if (!check.valid) {
+            QLOG_WARN() << "set_value_failed raw=\"" << lineEdit->text()
+                        << "\" row=" << index.row() << "column=" << index.column()
+                        << "format=" << m_frmt << "signed=" << m_isSigned;
+            emit const_cast<RegistersDataDelegate *>(this)->validationError(check.error);
             return;
-        }
-        if (intVal > 65535){
-            mainWin->showUpInfoBar(tr("Set value failed\nValue is greater than 65535."), InfoBar::Error);
-            QLOG_WARN() << "set_value_failed reason=above_max attempted=" << intVal
-                         << "raw=\"" << lineEdit->text() << "\" row=" << index.row() << "column=" << index.column()
-                         << "format=" << m_frmt << "signed=" << m_isSigned;
-            return;
-        }
-        else if (intVal < -32768){
-            mainWin->showUpInfoBar(tr("Set value failed\nValue is smaller than -32768."), InfoBar::Error);
-            QLOG_WARN() << "set_value_failed reason=below_min attempted=" << intVal
-                         << "raw=\"" << lineEdit->text() << "\" row=" << index.row() << "column=" << index.column()
-                         << "format=" << m_frmt << "signed=" << m_isSigned;
-            return;
-        }
-        else
-        {
-            mainWin->hideInfoBar();
         }
         value = EUtils::formatValue(intVal, m_frmt, m_is16Bit, m_isSigned);
     }
@@ -137,6 +135,7 @@ void RegistersDataDelegate::setModelData(QWidget *editor, QAbstractItemModel *mo
     QLOG_DEBUG() << "set_model_data row=" << index.row() << "column=" << index.column() << "value=" << value;
 
     model->setData(index, value, Qt::EditRole);
+    emit const_cast<RegistersDataDelegate *>(this)->validationCleared();
 }
 
 void RegistersDataDelegate::updateEditorGeometry(QWidget *editor,

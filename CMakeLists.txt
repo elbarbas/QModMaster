@@ -185,19 +185,67 @@ function(QMOD_GENERATE_DEPLOY_SCRIPT target out_var)
 endfunction()
 
 #-----------------------------------------------------------------------------
-# Executable
+# Bundled libmodbus static library
 #-----------------------------------------------------------------------------
-QMOD_ADD_EXECUTABLE(qModMaster WIN32 MACOSX_BUNDLE
+add_library(qmod_libmodbus STATIC
+    3rdparty/libmodbus/modbus.c 3rdparty/libmodbus/modbus.h
+    3rdparty/libmodbus/modbus-data.c
+    3rdparty/libmodbus/modbus-rtu.c
+    3rdparty/libmodbus/modbus-tcp.c
+    3rdparty/libmodbus/modbus-private.h
+    3rdparty/libmodbus/config.h
+)
+target_include_directories(qmod_libmodbus PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/libmodbus
+)
+if(UNIX)
+    target_compile_definitions(qmod_libmodbus PRIVATE _TTY_POSIX_)
+elseif(WIN32)
+    target_compile_definitions(qmod_libmodbus PUBLIC
+        WINVER=0x0501
+        _TTY_WIN_
+        $<$<BOOL:${WIN32}>:DLLBUILD>
+    )
+    target_link_libraries(qmod_libmodbus PUBLIC
+        setupapi
+        ws2_32
+        wsock32
+    )
+endif()
+
+#-----------------------------------------------------------------------------
+# Core library (no UI globals, no direct libmodbus linking)
+#-----------------------------------------------------------------------------
+add_library(qmod_core STATIC
     3rdparty/QsLog/QsLog.cpp 3rdparty/QsLog/QsLog.h
     3rdparty/QsLog/QsLogDest.cpp 3rdparty/QsLog/QsLogDest.h
     3rdparty/QsLog/QsLogDestConsole.cpp 3rdparty/QsLog/QsLogDestConsole.h
     3rdparty/QsLog/QsLogDestFile.cpp 3rdparty/QsLog/QsLogDestFile.h
     3rdparty/QsLog/QsLogDisableForThisFile.h
     3rdparty/QsLog/QsLogLevel.h
-    3rdparty/libmodbus/modbus.c 3rdparty/libmodbus/modbus.h
-    3rdparty/libmodbus/modbus-data.c
-    3rdparty/libmodbus/modbus-rtu.c
-    3rdparty/libmodbus/modbus-tcp.c
+    src/eutils.cpp src/eutils.h
+    src/modbusadapter.cpp src/modbusadapter.h
+    src/modbuscommsettings.cpp src/modbuscommsettings.h
+    src/modbusvalidator.cpp src/modbusvalidator.h
+    src/rawdatamodel.cpp src/rawdatamodel.h
+    src/registersdatadelegate.cpp src/registersdatadelegate.h
+    src/registersmodel.cpp src/registersmodel.h
+)
+target_include_directories(qmod_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/QsLog
+    ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/libmodbus
+)
+target_compile_definitions(qmod_core PUBLIC
+    QS_LOG_LINE_NUMBERS
+    $<$<BOOL:${WIN32}>:DLLBUILD>
+)
+QMOD_LINK_QT(qmod_core Core Gui Widgets)
+
+#-----------------------------------------------------------------------------
+# Executable
+#-----------------------------------------------------------------------------
+QMOD_ADD_EXECUTABLE(qModMaster WIN32 MACOSX_BUNDLE
     forms/about.cpp forms/about.h forms/about.ui
     forms/busmonitor.cpp forms/busmonitor.h forms/busmonitor.ui
     src/mainwindow.ui
@@ -205,26 +253,20 @@ QMOD_ADD_EXECUTABLE(qModMaster WIN32 MACOSX_BUNDLE
     forms/settingsmodbusrtu.cpp forms/settingsmodbusrtu.h forms/settingsmodbusrtu.ui
     forms/settingsmodbustcp.cpp forms/settingsmodbustcp.h forms/settingsmodbustcp.ui
     forms/tools.cpp forms/tools.h forms/tools.ui
-    src/eutils.cpp src/eutils.h
     src/infobar.cpp src/infobar.h
     src/main.cpp
     src/mainwindow.cpp src/mainwindow.h
-    src/modbusadapter.cpp src/modbusadapter.h
-    src/modbuscommsettings.cpp src/modbuscommsettings.h
     src/rawdatadelegate.cpp src/rawdatadelegate.h
-    src/rawdatamodel.cpp src/rawdatamodel.h
-    src/registersdatadelegate.cpp src/registersdatadelegate.h
-    src/registersmodel.cpp src/registersmodel.h
 )
 
 target_include_directories(qModMaster PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
     3rdparty/QsLog
     3rdparty/libmodbus
 )
 
-target_compile_definitions(qModMaster PRIVATE
-    QS_LOG_LINE_NUMBERS
-)
+target_link_libraries(qModMaster PRIVATE qmod_core qmod_libmodbus)
 
 #-----------------------------------------------------------------------------
 # Link Qt modules (backend-abstracted imported targets)
@@ -320,4 +362,23 @@ install(TARGETS qModMaster
 QMOD_GENERATE_DEPLOY_SCRIPT(qModMaster qmod_deploy_script)
 if(qmod_deploy_script)
     install(SCRIPT ${qmod_deploy_script})
+endif()
+
+#-----------------------------------------------------------------------------
+# Tests (optionally enable CTest; require only Core/Gui/Widgets for app)
+#-----------------------------------------------------------------------------
+include(CTest)
+if(BUILD_TESTING)
+    if(QMOD_QT_BACKEND EQUAL 6)
+        find_package(Qt6 QUIET COMPONENTS Test)
+        if(NOT TARGET Qt6::Test)
+            message(FATAL_ERROR "BUILD_TESTING is enabled but the Qt 6 Test module was not found.")
+        endif()
+    else()
+        find_package(Qt5 QUIET COMPONENTS Test)
+        if(NOT TARGET Qt5::Test)
+            message(FATAL_ERROR "BUILD_TESTING is enabled but the Qt 5 Test module was not found.")
+        endif()
+    endif()
+    add_subdirectory(tests)
 endif()

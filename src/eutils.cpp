@@ -8,30 +8,31 @@ EUtils::EUtils()
 QString EUtils::formatValue(int value,int frmt, bool is16Bit, bool isSigned=false)
 {
     QString convertedValue;
+    const quint16 bits = static_cast<quint16>(value);
 
     switch(frmt){
 
         case EUtils::Bin://Binary
         if (is16Bit)
-            if (isSigned)
-                convertedValue = QString("%1").arg((signed short)value,16,2,QLatin1Char('0'));
-            else
-                convertedValue = QString("%1").arg((unsigned short)value,16,2,QLatin1Char('0'));
+            convertedValue = QString("%1").arg(bits,16,2,QLatin1Char('0'));
         else
-
             convertedValue = QString("%1").arg(value,0,2);
         break;
 
         case EUtils::Dec://Decimal - Unsigned Integer
-            if (isSigned)
-                convertedValue = QString("%1").arg((signed short)value,0,10);
-            else
-                convertedValue = QString("%1").arg((unsigned short)value,0,10);
+            if (is16Bit) {
+                if (isSigned)
+                    convertedValue = QString("%1").arg(static_cast<qint16>(bits),0,10);
+                else
+                    convertedValue = QString("%1").arg(bits,0,10);
+            } else {
+                convertedValue = QString("%1").arg(value,0,10);
+            }
         break;
 
         case EUtils::Hex://Hex
             if (is16Bit)
-                convertedValue = QString("%1").arg(value,4,16,QLatin1Char('0'));
+                convertedValue = QString("%1").arg(bits,4,16,QLatin1Char('0'));
             else
                 convertedValue = QString("%1").arg(value,0,16);
         break;
@@ -48,18 +49,19 @@ QString EUtils::formatValue(int value,int frmt, bool is16Bit, bool isSigned=fals
 QString EUtils::formatValue32(int valueHi, int valueLo, int endian = EUtils::Little, int precision = -1)
 {
     union{
-        struct{qint16 low, high;} reg;
+        struct{quint16 low, high;} reg;
         float value;
     } data;
+    data.value = 0.0f;
     QString convertedValue;
 
     if (endian == EUtils::Little){
-        data.reg.high = valueLo;
-        data.reg.low = valueHi;
+        data.reg.high = static_cast<quint16>(valueLo);
+        data.reg.low = static_cast<quint16>(valueHi);
     }
     else if (endian == EUtils::Big){
-        data.reg.high = valueHi;
-        data.reg.low = valueLo;
+        data.reg.high = static_cast<quint16>(valueHi);
+        data.reg.low = static_cast<quint16>(valueLo);
     }
 
     convertedValue = QString("%1").arg(data.value, 0, 'G', precision);

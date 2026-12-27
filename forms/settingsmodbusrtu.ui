@@ -35,30 +35,20 @@
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
     <layout class="QGridLayout" name="gridLayout">
-     <item row="0" column="1">
-      <widget class="QComboBox" name="cmbDev">
-       <property name="editable">
-        <bool>true</bool>
-       </property>
-       <item>
-        <property name="text">
-         <string>/dev/ttyS</string>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="cmbDev">
+        <property name="editable">
+         <bool>true</bool>
         </property>
-       </item>
-       <item>
+       </widget>
+      </item>
+      <item row="0" column="0">
+       <widget class="QLabel" name="lblDev">
         <property name="text">
-         <string>/dev/ttyUSB</string>
+         <string>Serial device</string>
         </property>
-       </item>
-      </widget>
-     </item>
-     <item row="0" column="0">
-      <widget class="QLabel" name="lblDev">
-       <property name="text">
-        <string>Serial device</string>
-       </property>
-      </widget>
-     </item>
+       </widget>
+      </item>
      <item row="2" column="0">
       <widget class="QLabel" name="lblBaud">
        <property name="text">
@@ -69,16 +59,6 @@
        </property>
        <property name="buddy">
         <cstring>cmbBaud</cstring>
-       </property>
-      </widget>
-     </item>
-     <item row="1" column="1">
-      <widget class="QSpinBox" name="sbPort">
-       <property name="minimum">
-        <number>1</number>
-       </property>
-       <property name="maximum">
-        <number>128</number>
        </property>
       </widget>
      </item>
@@ -266,22 +246,6 @@
        </property>
        <property name="buddy">
         <cstring>cmbParity</cstring>
-       </property>
-      </widget>
-     </item>
-     <item row="1" column="0">
-      <widget class="QLabel" name="lblPort">
-       <property name="minimumSize">
-        <size>
-         <width>0</width>
-         <height>0</height>
-        </size>
-       </property>
-       <property name="text">
-        <string>Serial port</string>
-       </property>
-       <property name="alignment">
-        <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
        </property>
       </widget>
      </item>

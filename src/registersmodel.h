@@ -30,6 +30,8 @@ public:
     QString strValue(int idx);
     int value(int idx);
     float floatValue(int idx);
+    bool parsedValue(int idx, int *outValue);
+    bool parsedFloatValue(int idx, float *outValue);
     QStandardItemModel *model;
     void clear();
     void setNoValidValues();
@@ -37,6 +39,9 @@ public:
 
 private:
     void changeFrmt(int frmt);
+    int cellCount() const;
+    bool cellPosition(int idx, int *row, int *col) const;
+    void clearInternal();
     int m_startAddress;
     int m_noOfItems;
     int m_firstRow;

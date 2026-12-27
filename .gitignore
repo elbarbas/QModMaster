@@ -1,7 +1,9 @@
 build/
 build-release/
+build-tests-qt*/
 dist/
 *.log
 *.user
 .vscode
 *.ini
+build-tests-qauto/

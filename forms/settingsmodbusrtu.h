@@ -20,6 +20,9 @@ public:
     bool modbus_connected;
 
 private:
+    void populateSerialPorts();
+
+private:
     Ui::SettingsModbusRTU *ui;
     ModbusCommSettings * m_settings;
 

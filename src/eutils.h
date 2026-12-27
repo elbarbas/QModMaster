@@ -107,24 +107,40 @@ public:
             return false;
     }
 
+    static int ModbusFunctionCount()
+    {
+        return static_cast<int>(sizeof(ModbusFunctionCodes) / sizeof(ModbusFunctionCodes[0]));
+    }
+
     static QString ModbusFunctionName(int index)
     {
-         return ModbusFunctionNames[index];
+        if (index < 0 || index >= ModbusFunctionCount())
+            return "Unknown";
+        return ModbusFunctionNames[index];
     }
 
     static int ModbusFunctionCode(int index)
     {
-            return ModbusFunctionCodes[index];
+        if (index < 0 || index >= ModbusFunctionCount())
+            return 0;
+        return ModbusFunctionCodes[index];
+    }
+
+    static QString ModeStamp(int md)
+    {
+        if (md < 0 || md >= static_cast<int>(sizeof(ModbusModeStamp) / sizeof(ModbusModeStamp[0])))
+            return QString();
+        return ModbusModeStamp[md];
     }
 
     static QString TxTimeStamp(int md)
     {
-        return (ModbusModeStamp[md] + "Tx > " + QTime::currentTime().toString("HH:mm:ss:zzz"));
+        return (ModeStamp(md) + "Tx > " + QTime::currentTime().toString("HH:mm:ss:zzz"));
     }
 
     static QString RxTimeStamp(int md)
     {
-        return (ModbusModeStamp[md] + "Rx > " + QTime::currentTime().toString("HH:mm:ss:zzz"));
+        return (ModeStamp(md) + "Rx > " + QTime::currentTime().toString("HH:mm:ss:zzz"));
     }
 
     static QString SysTimeStamp()
@@ -135,6 +151,8 @@ public:
     static QChar parity(QString p)
     {
         //the first char is what we need
+        if (p.isEmpty())
+            return QChar();
         return p.at(0);
     }
 
@@ -151,7 +169,7 @@ public:
         }
     }
 
-    static enum {RTU = 0, TCP = 1, None = 0} ModbusMode;
+    static enum {RTU = 0, TCP = 1, None = 2} ModbusMode;
 
     static enum {Bin = 2, Dec = 10, Float = 11, Hex = 16} NumberFormat;
     static enum {Little =0, Big = 1} Endianness;

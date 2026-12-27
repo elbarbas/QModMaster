@@ -23,6 +23,9 @@ public:
      RegistersModel *regModel;
      RawDataModel *rawModel;
      bool isConnected();
+     int modbusMode() const;
+     QString endpoint() const;
+     bool isPolling() const;
 
      void setSlave(int slave);
      void setFunctionCode(int functionCode);
@@ -41,9 +44,9 @@ public:
      modbus_t * m_modbus;
 
 private:
-     void modbusReadData(int slave, int functionCode, int startAddress, int noOfItems);
-     void modbusWriteData(int slave, int functionCode, int startAddress, int noOfItems);
-     QString stripIP(QString ip);
+     bool modbusReadData(int slave, int functionCode, int startAddress, int noOfItems);
+     bool modbusWriteData(int slave, int functionCode, int startAddress, int noOfItems);
+     bool validateWritePayload(QString *error) const;
      bool m_connected;
      int m_ModBusMode;
      int m_slave;
@@ -66,6 +69,9 @@ private:
 
 signals:
     void refreshView();
+    void errorOccurred(const QString &message);
+    void errorCleared();
+    void transactionBusyChanged(bool busy);
 
 public slots:
     void modbusTransaction();

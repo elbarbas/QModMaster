@@ -1,5 +1,72 @@
 #include "modbuscommsettings.h"
 #include "QsLog.h"
+#include "eutils.h"
+
+namespace {
+
+bool hasUsableValue(QSettings *s, const QString &key, QVariant *value = nullptr)
+{
+    const QVariant v = s->value(key);
+    if (!v.isValid() || v.isNull())
+        return false;
+    if (v.toString().trimmed().isEmpty())
+        return false;
+    if (value != nullptr)
+        *value = v;
+    return true;
+}
+
+QString readStringValue(QSettings *s, const QString &key, const QString &fallback)
+{
+    QVariant v;
+    if (!hasUsableValue(s, key, &v))
+        return fallback;
+    return v.toString();
+}
+
+bool readIntValue(QSettings *s, const QString &key, int fallback, int *out)
+{
+    QVariant v;
+    if (!hasUsableValue(s, key, &v))
+        return false;
+    bool ok = false;
+    const int parsed = v.toString().trimmed().toInt(&ok);
+    if (!ok)
+        return false;
+    *out = parsed;
+    return true;
+}
+
+int readIntOrDefault(QSettings *s, const QString &key, int fallback)
+{
+    int value = fallback;
+    if (!readIntValue(s, key, fallback, &value))
+        return fallback;
+    return value;
+}
+
+bool readBoolValue(QSettings *s, const QString &key, bool fallback)
+{
+    QVariant v;
+    if (!hasUsableValue(s, key, &v))
+        return fallback;
+    const QString str = v.toString().trimmed().toLower();
+    if (str == QLatin1String("true") || str == QLatin1String("1"))
+        return true;
+    if (str == QLatin1String("false") || str == QLatin1String("0"))
+        return false;
+    return fallback;
+}
+
+int readBoundedInt(QSettings *s, const QString &key, int fallback, int minimum, int maximum)
+{
+    const int value = readIntOrDefault(s, key, fallback);
+    if (value < minimum || value > maximum)
+        return fallback;
+    return value;
+}
+
+}
 
 ModbusCommSettings::ModbusCommSettings(const QString &fileName, Format format , QObject *parent)
     : QSettings(fileName, format, parent)
@@ -58,7 +125,15 @@ QString  ModbusCommSettings::serialPortName()
 
 void ModbusCommSettings::setSerialPort(QString serialPort, QString serialDev)
 {
-int serialPortNo;
+    // Combined mode: a single full device name was supplied.
+    if (serialDev.isEmpty()) {
+        m_serialDev = serialPort;
+        m_serialPort = serialPort;
+        m_serialPortName = serialPort;
+        return;
+    }
+
+    int serialPortNo;
 
     m_serialDev = serialDev;
     m_serialPort = serialPort;
@@ -287,133 +362,78 @@ void ModbusCommSettings::load(QSettings *s)
                      << "status=" << static_cast<int>(s->status());
     }
 
-    if (s->value("TCP/TCPPort").isNull())
-        m_TCPPort = "502";
-    else
-        m_TCPPort = s->value("TCP/TCPPort").toString();
-
-    if (s->value("TCP/SlaveIP").isNull())
-        m_slaveIP = "127.000.000.001";
-    else
-        m_slaveIP = s->value("TCP/SlaveIP").toString();
-
-    if (s->value("RTU/SerialDev").isNull())
-        #ifdef Q_OS_WIN32
-            m_serialDev = "COM";
-        #else
-            m_serialDev = "/dev/ttyS";
-        #endif
-    else
-        #ifdef Q_OS_WIN32
-            m_serialDev = "COM";
-        #else
-            m_serialDev = s->value("RTU/SerialDev").toString();
-        #endif
-    if (s->value("RTU/SerialPort").isNull())
+    // TCP
+    const QString tcpPort = readStringValue(s, "TCP/TCPPort", "502");
     {
+        bool ok = false;
+        const int parsedPort = tcpPort.trimmed().toInt(&ok);
+        if (!ok || parsedPort < 1 || parsedPort > 65535)
+            m_TCPPort = "502";
+        else
+            m_TCPPort = QString::number(parsedPort);
+    }
+    m_slaveIP = readStringValue(s, "TCP/SlaveIP", "127.000.000.001");
+
+    // Serial
+    #ifdef Q_OS_WIN32
+        m_serialDev = "COM";
+    #else
+        m_serialDev = readStringValue(s, "RTU/SerialDev", "/dev/ttyS");
+    #endif
+
+    const QString storedSerialPort = readStringValue(s, "RTU/SerialPort", "1");
+    const QString storedSerialPortName = readStringValue(s, "RTU/SerialPortName", QString());
+    if (storedSerialPort == QLatin1String("1")
+            && !hasUsableValue(s, "RTU/SerialPort")) {
         m_serialPort = "1";
-        #ifdef Q_OS_WIN32
-            m_serialPortName = "COM" + m_serialPort;
-        #else
-            m_serialPortName = m_serialDev;
-            m_serialPortName += QStringLiteral("%1").arg(m_serialPort.toInt() - 1);
-        #endif
+        setSerialPort(m_serialPort, m_serialDev);
+    } else {
+        m_serialPort = storedSerialPort;
+        if (!storedSerialPortName.isEmpty()) {
+            m_serialPortName = storedSerialPortName;
+        } else {
+            bool numeric = false;
+            storedSerialPort.trimmed().toInt(&numeric);
+            if (numeric)
+                setSerialPort(m_serialPort, m_serialDev);
+            else
+                setSerialPort(m_serialPort);
+        }
     }
-    else {
-        m_serialPort = s->value("RTU/SerialPort").toString();
-        m_serialPortName = s->value("RTU/SerialPortName").toString();
+
+    m_baud = readStringValue(s, "RTU/Baud", "9600");
+    m_dataBits = readStringValue(s, "RTU/DataBits", "8");
+    m_stopBits = readStringValue(s, "RTU/StopBits", "1");
+    m_parity = readStringValue(s, "RTU/Parity", "None");
+
+    // Var
+    {
+        const int maxLines = readIntOrDefault(s, "Var/MaxNoOfLines", 60);
+        m_maxNoOfLines = QString::number(maxLines > 0 ? maxLines : 60);
     }
+    m_baseAddr = readStringValue(s, "Var/BaseAddr", "1");
+    {
+        const int timeout = readIntOrDefault(s, "Var/TimeOut", 0);
+        m_timeOut = QString::number(timeout >= 0 ? timeout : 0);
+    }
+    m_loggingLevel = readBoundedInt(s, "Var/LoggingLevel", 2, 0, 6);
+    m_readOutputsBeforeWrite = readBoolValue(s, "Var/ReadOutputsBeforeWrite", true);
+    m_endian = readBoundedInt(s, "Var/Endian", 0, 0, 1);
 
-    if (s->value("RTU/Baud").isNull())
-        m_baud = "9600";
-    else
-        m_baud = s->value("RTU/Baud").toString();
-
-    if (s->value("RTU/DataBits").isNull())
-        m_dataBits = "8";
-    else
-        m_dataBits = s->value("RTU/DataBits").toString();
-
-    if (s->value("RTU/StopBits").isNull())
-        m_stopBits = "1";
-    else
-        m_stopBits = s->value("RTU/StopBits").toString();
-
-    if (s->value("RTU/Parity").isNull())
-        m_parity = "None";
-    else
-        m_parity = s->value("RTU/Parity").toString();
-
-    if (s->value("Var/MaxNoOfLines").toInt() == 0 ||
-            s->value("Var/MaxNoOfLines").isNull())
-        m_maxNoOfLines = "60";
-    else
-        m_maxNoOfLines = s->value("Var/MaxNoOfLines").toString();
-
-    if (s->value("Var/BaseAddr").isNull())
-        m_baseAddr = "1";
-    else
-        m_baseAddr = s->value("Var/BaseAddr").toString();
-
-    if (s->value("Var/TimeOut").isNull())
-        m_timeOut = "0";
-    else
-        m_timeOut = s->value("Var/TimeOut").toString();
-
-    if (s->value("Var/LoggingLevel").isNull())
-        m_loggingLevel = 2; //info level
-    else
-        m_loggingLevel = s->value("Var/LoggingLevel").toInt();
-
-    if (s->value("Var/ReadOutputsBeforeWrite").isNull())
-        m_readOutputsBeforeWrite = true;
-    else
-        m_readOutputsBeforeWrite = s->value("Var/ReadOutputsBeforeWrite").toBool();
-
-    if (s->value("Var/Endian").isNull())
-        m_endian = 0;
-    else
-        m_endian = s->value("Var/Endian").toInt();
-
-    if (s->value("Session/ModBusMode").isNull())
-        m_modbusMode = 0; //RTU
-    else
-        m_modbusMode = s->value("Session/ModBusMode").toInt();
-
-    if (s->value("Session/SlaveID").isNull())
-        m_slaveID = 1;
-    else
-        m_slaveID = s->value("Session/SlaveID").toInt();
-
-    if (s->value("Session/ScanRate").isNull())
+    // Session
+    m_modbusMode = readBoundedInt(s, "Session/ModBusMode", 0, 0, 1);
+    m_slaveID = readBoundedInt(s, "Session/SlaveID", 1, 0, 255);
+    m_scanRate = readIntOrDefault(s, "Session/ScanRate", 1000);
+    if (m_scanRate <= 0)
         m_scanRate = 1000;
-    else
-        m_scanRate = s->value("Session/ScanRate").toInt();
-
-    if (s->value("Session/FunctionCode").isNull())
-        m_functionCode = 0; //FC1 : Read Coils
-    else
-        m_functionCode = s->value("Session/FunctionCode").toInt();
-
-    if (s->value("Session/StartAddr").isNull())
-        m_startAddr = 0;
-    else
-        m_startAddr = s->value("Session/StartAddr").toInt();
-
-    if (s->value("Session/NoOfRegs").isNull())
+    m_functionCode = readBoundedInt(s, "Session/FunctionCode", 0,
+                                    0, EUtils::ModbusFunctionCount() - 1);
+    m_startAddr = readBoundedInt(s, "Session/StartAddr", 0, 0, 65535);
+    m_noOfRegs = readIntOrDefault(s, "Session/NoOfRegs", 0);
+    if (m_noOfRegs < 0)
         m_noOfRegs = 0;
-    else
-        m_noOfRegs = s->value("Session/NoOfRegs").toInt();
-
-    if (s->value("Session/Format").isNull())
-        m_frmt = 1; //Dec
-    else
-        m_frmt = s->value("Session/Format").toInt();
-
-    if (s->value("Session/FloatPrecision").isNull())
-        m_floatPrecision = 3;
-    else
-        m_floatPrecision = s->value("Session/FloatPrecision").toInt();
+    m_frmt = readBoundedInt(s, "Session/Format", 1, 0, 3);
+    m_floatPrecision = readBoundedInt(s, "Session/FloatPrecision", 3, -1, 7);
 
     QLOG_DEBUG() << "config_loaded path=" << s->fileName()
                  << "serial=" << m_serialPortName << "baud=" << m_baud

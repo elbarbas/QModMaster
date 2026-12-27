@@ -14,7 +14,7 @@ class RegistersDataDelegate : public QStyledItemDelegate
     int m_floatPrecision;
 
  public:
-     RegistersDataDelegate(QWidget *parent = 0) : QStyledItemDelegate(parent) { }
+     explicit RegistersDataDelegate(QWidget *parent = 0);
 
      void paint(QPainter *painter, const QStyleOptionViewItem &option,
                 const QModelIndex &index) const;
@@ -33,6 +33,10 @@ class RegistersDataDelegate : public QStyledItemDelegate
      void setIs16Bit(bool is16Bit);
      void setIsSigned(bool isSigned);
      void setFloatPrecision(int precision);
+
+ signals:
+     void validationError(const QString &message);
+     void validationCleared();
 
  };
 

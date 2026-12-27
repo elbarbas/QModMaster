@@ -9,6 +9,7 @@
 #include <QMessageBox>
 #include <QFileDialog>
 #include <QActionGroup>
+#include <QApplication>
 
 #include "QsLog.h"
 #include "mainwindow.h"
@@ -73,6 +74,28 @@ MainWindow::MainWindow(QWidget *parent, ModbusAdapter *adapter, ModbusCommSettin
     connect(ui->actionLoad_Session,SIGNAL(triggered(bool)),this,SLOT(loadSession()));
     connect(ui->actionSave_Session,SIGNAL(triggered(bool)),this,SLOT(saveSession()));
     connect(m_dlgSettings, SIGNAL(changedEndianess(int)),this,SLOT(changedEndianess(int)));
+
+    //Adapter and delegate error/busy feedback without global GUI coupling
+    connect(m_modbus, &ModbusAdapter::errorOccurred, this, [this](const QString &message) {
+        showUpInfoBar(message, InfoBar::Error);
+    });
+    connect(m_modbus, &ModbusAdapter::errorCleared, this, [this]() {
+        hideInfoBar();
+    });
+    connect(m_modbus, &ModbusAdapter::transactionBusyChanged, this, [](bool busy) {
+        if (busy)
+            QApplication::setOverrideCursor(Qt::WaitCursor);
+        else
+            QApplication::restoreOverrideCursor();
+    });
+    connect(m_modbus->regModel->itemDelegate(), &RegistersDataDelegate::validationError,
+            this, [this](const QString &message) {
+        showUpInfoBar(message, InfoBar::Error);
+    });
+    connect(m_modbus->regModel->itemDelegate(), &RegistersDataDelegate::validationCleared,
+            this, [this]() {
+        hideInfoBar();
+    });
 
     //UI - status
     m_statusInd = new QLabel;
@@ -294,7 +317,7 @@ void MainWindow::changedFunctionCode(int currIndex)
         case MODBUS_FC_READ_COILS:
                 m_modbus->regModel->setIs16Bit(false);
                 ui->sbNoOfRegs->setEnabled(true);
-                ui->sbNoOfRegs->setMaximum(2000);
+                ui->sbNoOfRegs->setMaximum(MODBUS_MAX_READ_BITS);
                 ui->lblNoOfCoils->setText(String_number_of_coils);
                 ui->cmbFrmt->setCurrentIndex(0);
                 ui->cmbFrmt->setEnabled(false);
@@ -302,7 +325,7 @@ void MainWindow::changedFunctionCode(int currIndex)
         case MODBUS_FC_READ_DISCRETE_INPUTS:
                 m_modbus->regModel->setIs16Bit(false);
                 ui->sbNoOfRegs->setEnabled(true);
-                ui->sbNoOfRegs->setMaximum(2000);
+                ui->sbNoOfRegs->setMaximum(MODBUS_MAX_READ_BITS);
                 ui->lblNoOfCoils->setText(String_number_of_inputs);
                 ui->cmbFrmt->setCurrentIndex(0);
                 ui->cmbFrmt->setEnabled(false);
@@ -310,19 +333,20 @@ void MainWindow::changedFunctionCode(int currIndex)
         case MODBUS_FC_READ_HOLDING_REGISTERS:
                 m_modbus->regModel->setIs16Bit(true);
                 ui->sbNoOfRegs->setEnabled(true);
-                ui->sbNoOfRegs->setMaximum(125);
+                ui->sbNoOfRegs->setMaximum(MODBUS_MAX_READ_REGISTERS);
                 ui->lblNoOfCoils->setText(String_number_of_registers);
                 ui->cmbFrmt->setEnabled(true);
                 break;
         case MODBUS_FC_READ_INPUT_REGISTERS:
                 m_modbus->regModel->setIs16Bit(true);
                 ui->sbNoOfRegs->setEnabled(true);
-                ui->sbNoOfRegs->setMaximum(125);
+                ui->sbNoOfRegs->setMaximum(MODBUS_MAX_READ_REGISTERS);
                 ui->lblNoOfCoils->setText(String_number_of_registers);
                 ui->cmbFrmt->setEnabled(true);
                 break;
         case MODBUS_FC_WRITE_SINGLE_COIL:
                 m_modbus->regModel->setIs16Bit(false);
+                ui->sbNoOfRegs->setMaximum(1);
                 ui->sbNoOfRegs->setValue(1);
                 ui->sbNoOfRegs->setEnabled(false);
                 ui->lblNoOfCoils->setText(String_number_of_coils);
@@ -331,16 +355,17 @@ void MainWindow::changedFunctionCode(int currIndex)
                 break;
         case MODBUS_FC_WRITE_MULTIPLE_COILS:
                 m_modbus->regModel->setIs16Bit(false);
+                ui->sbNoOfRegs->setMaximum(MODBUS_MAX_WRITE_BITS);
                 if (ui->sbNoOfRegs->value() < 2)
                     ui->sbNoOfRegs->setValue(2);
                 ui->sbNoOfRegs->setEnabled(true);
-                ui->sbNoOfRegs->setMaximum(2000);
                 ui->lblNoOfCoils->setText(String_number_of_coils);
                 ui->cmbFrmt->setCurrentIndex(0);
                 ui->cmbFrmt->setEnabled(false);
                 break;
         case MODBUS_FC_WRITE_SINGLE_REGISTER:
                 m_modbus->regModel->setIs16Bit(true);
+                ui->sbNoOfRegs->setMaximum(1);
                 ui->sbNoOfRegs->setValue(1);
                 ui->sbNoOfRegs->setEnabled(false);
                 ui->lblNoOfCoils->setText(String_number_of_registers);
@@ -348,18 +373,18 @@ void MainWindow::changedFunctionCode(int currIndex)
                 break;
         case MODBUS_FC_WRITE_MULTIPLE_REGISTERS:
                 m_modbus->regModel->setIs16Bit(true);
+                ui->sbNoOfRegs->setMaximum(MODBUS_MAX_WRITE_REGISTERS);
                 if (ui->sbNoOfRegs->value() < 2)
                     ui->sbNoOfRegs->setValue(2);
                 ui->sbNoOfRegs->setEnabled(true);
-                ui->sbNoOfRegs->setMaximum(125);
                 ui->lblNoOfCoils->setText(String_number_of_registers);
                 ui->cmbFrmt->setEnabled(true);
                 break;
         default:
                 m_modbus->regModel->setIs16Bit(false);
+                ui->sbNoOfRegs->setMaximum(MODBUS_MAX_READ_BITS);
                 ui->sbNoOfRegs->setValue(1);
                 ui->sbNoOfRegs->setEnabled(true);
-                ui->sbNoOfRegs->setMaximum(2000);
                 ui->lblNoOfCoils->setText(String_number_of_coils);
                 ui->cmbFrmt->setEnabled(true);
                 break;
