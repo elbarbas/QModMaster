@@ -145,7 +145,7 @@ int main(int argc, char *argv[])
         QLOG_WARN() << "invalid_config_logging_level configured_value=" << requestedLevel
                     << "applied=" << levelName(QsLogging::InfoLevel);
 
-    QLOG_INFO() << "app_start version=1.0.0 qt=" << QT_VERSION_STR
+    QLOG_INFO() << "app_start version=1.1.0 qt=" << QT_VERSION_STR
                 << "running_qt=" << qVersion()
                 << "config_path=" << configPath
                 << "log_path=" << effectiveLogPath

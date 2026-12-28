@@ -2,7 +2,7 @@
 #include "ui_about.h"
 #include "modbus-version.h"
 
-const QString VER = "QModMaster 1.0.0";
+const QString VER = "QModMaster 1.1.0";
 const QString LIB_VER = LIBMODBUS_VERSION_STRING;
 const QString URL = "<a href = \"http://sourceforge.net/projects/qmodmaster\">Sourceforge Project Home Page</a>";
 const QString GITHUB_URL = "<a href = \"https://github.com/elbarbas/qmodmaster\">Github Project Home Page</a>";

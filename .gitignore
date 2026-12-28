@@ -2,6 +2,7 @@ build/
 build-release/
 build-tests-qt*/
 dist/
+deploy/
 *.log
 *.user
 .vscode

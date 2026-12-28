@@ -12,7 +12,7 @@
 #=============================================================================
 
 cmake_minimum_required(VERSION 3.16)
-project(qModMaster VERSION 1.0.0 LANGUAGES C CXX)
+project(qModMaster VERSION 1.1.0 LANGUAGES C CXX)
 
 #-----------------------------------------------------------------------------
 # Common settings (identical for both Qt backends)
@@ -351,7 +351,7 @@ endif()
 #-----------------------------------------------------------------------------
 # Install
 #-----------------------------------------------------------------------------
-install(TARGETS qModMaster
+install(TARGETS ${PROJECT_NAME}
     BUNDLE DESTINATION .
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
@@ -359,9 +359,9 @@ install(TARGETS qModMaster
 #-----------------------------------------------------------------------------
 # Deployment script (Qt 6 only; OUTPUT_SCRIPT abstraction)
 #-----------------------------------------------------------------------------
-QMOD_GENERATE_DEPLOY_SCRIPT(qModMaster qmod_deploy_script)
-if(qmod_deploy_script)
-    install(SCRIPT ${qmod_deploy_script})
+QMOD_GENERATE_DEPLOY_SCRIPT(${PROJECT_NAME} deploy_script)
+if(deploy_script)
+    install(SCRIPT ${deploy_script})
 endif()
 
 #-----------------------------------------------------------------------------
