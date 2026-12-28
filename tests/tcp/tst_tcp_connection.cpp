@@ -48,7 +48,7 @@ void TestTcpConnection::connectParametersIPv4NormalizationAndObserver()
     QSignalSpy clearedSpy(adapter, &ModbusAdapter::errorCleared);
 
     adapter->setSlave(7);
-    m_fixture->connectTcp(QStringLiteral("127.000.000.001"), 1502, 3);
+    m_fixture->connectTcp(QStringLiteral("127.000.000.001"), 1502, 3000);
 
     QVERIFY(adapter->isConnected());
     QCOMPARE(adapter->modbusMode(), int(EUtils::TCP));
@@ -98,13 +98,13 @@ void TestTcpConnection::connectParametersIPv4NormalizationAndObserver()
     // Minimum timeout and whitespace-padded IPv4 with leading zeroes.
     adapter->modbusDisConnect();
     fake.clearFailures();
-    m_fixture->connectTcp(QStringLiteral(" 192.168.001.010 "), 502, 1);
+    m_fixture->connectTcp(QStringLiteral(" 192.168.001.010 "), 502, 50);
     QVERIFY(adapter->isConnected());
     QCOMPARE(adapter->endpoint(), QStringLiteral("192.168.1.10:502"));
     const auto minTimeout = fake.lastOperation(OpType::SetResponseTimeout);
     QVERIFY(minTimeout != nullptr);
-    QCOMPARE(minTimeout->value, 1);
-    QCOMPARE(minTimeout->second, 0);
+    QCOMPARE(minTimeout->value, 0);
+    QCOMPARE(minTimeout->second, 50000);
     QCOMPARE(QString::fromStdString(fake.lastOperation(OpType::CreateTcp)->text),
              QStringLiteral("192.168.1.10"));
     QCOMPARE(fake.lastOperation(OpType::CreateTcp)->value, 502);
@@ -267,11 +267,11 @@ void TestTcpConnection::connectWhileConnectedReplacesContext()
     ModbusAdapter *adapter = m_fixture->adapter();
     FakeLibModbus &fake = m_fixture->fake();
 
-    m_fixture->connectTcp(QStringLiteral("127.0.0.1"), 502, 1);
+    m_fixture->connectTcp(QStringLiteral("127.0.0.1"), 502, 50);
     QVERIFY(adapter->isConnected());
     QCOMPARE(fake.liveContextCount(), 1);
 
-    m_fixture->connectTcp(QStringLiteral("10.0.0.5"), 1502, 2);
+    m_fixture->connectTcp(QStringLiteral("10.0.0.5"), 1502, 2000);
     QVERIFY(adapter->isConnected());
     QCOMPARE(adapter->endpoint(), QStringLiteral("10.0.0.5:1502"));
     QCOMPARE(fake.liveContextCount(), 1);

@@ -21,9 +21,9 @@ public:
 
     void connectRtu(const QString &port = QStringLiteral("/dev/ttyS0"),
                     int baud = 9600, QChar parity = QChar('N'),
-                    int dataBits = 8, int stopBits = 1, int timeoutSeconds = 1);
+                    int dataBits = 8, int stopBits = 1, int timeoutSeconds = 1000);
     void connectTcp(const QString &ip = QStringLiteral("127.0.0.1"),
-                    int port = 502, int timeoutSeconds = 1);
+                    int port = 502, int timeoutSeconds = 1000);
 
     void configureAdapter(int slave, int functionCode, int startAddress, int count);
     void configureModel(int format, bool is16Bit, bool isSigned);

@@ -6,7 +6,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>220</width>
+    <width>300</width>
     <height>150</height>
    </rect>
   </property>
@@ -18,13 +18,13 @@
   </property>
   <property name="minimumSize">
    <size>
-    <width>220</width>
+    <width>300</width>
     <height>150</height>
    </size>
   </property>
   <property name="maximumSize">
    <size>
-    <width>320</width>
+    <width>600</width>
     <height>150</height>
    </size>
   </property>
@@ -39,14 +39,17 @@
    <item>
     <layout class="QGridLayout" name="gridLayout">
      <item row="1" column="2">
-      <widget class="QSpinBox" name="sbResponseTimeout">
-       <property name="minimum">
-        <number>0</number>
-       </property>
-       <property name="maximum">
-        <number>100</number>
-       </property>
-      </widget>
+       <widget class="QSpinBox" name="sbResponseTimeout">
+        <property name="minimum">
+         <number>50</number>
+        </property>
+        <property name="maximum">
+         <number>10000</number>
+        </property>
+        <property name="singleStep">
+         <number>500</number>
+        </property>
+       </widget>
      </item>
      <item row="2" column="1">
       <widget class="QLabel" name="lblBaseAddr">
@@ -86,7 +89,7 @@
      <item row="1" column="1">
       <widget class="QLabel" name="lblTimeout">
        <property name="text">
-        <string>Response Timeout (sec)</string>
+         <string>Response Timeout (ms)</string>
        </property>
        <property name="alignment">
         <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>

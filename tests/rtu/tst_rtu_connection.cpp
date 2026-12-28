@@ -49,7 +49,7 @@ void TestRtuConnection::connectParametersAndObserver()
     QSignalSpy clearedSpy(adapter, &ModbusAdapter::errorCleared);
 
     adapter->setSlave(5);
-    m_fixture->connectRtu(QStringLiteral("/dev/ttyS4"), 19200, QChar('E'), 7, 2, 3);
+    m_fixture->connectRtu(QStringLiteral("/dev/ttyS4"), 19200, QChar('E'), 7, 2, 3000);
 
     QVERIFY(adapter->isConnected());
     QCOMPARE(adapter->modbusMode(), int(EUtils::RTU));
@@ -106,13 +106,13 @@ void TestRtuConnection::connectParametersAndObserver()
     // Minimum timeout and whitespace-trimmed port are accepted.
     adapter->modbusDisConnect();
     fake.clearFailures();
-    m_fixture->connectRtu(QStringLiteral(" /dev/ttyS2 "), 9600, QChar('N'), 8, 1, 1);
+    m_fixture->connectRtu(QStringLiteral(" /dev/ttyS2 "), 9600, QChar('N'), 8, 1, 50);
     QVERIFY(adapter->isConnected());
     QCOMPARE(adapter->endpoint(), QStringLiteral("/dev/ttyS2"));
     const auto minTimeout = fake.lastOperation(OpType::SetResponseTimeout);
     QVERIFY(minTimeout != nullptr);
-    QCOMPARE(minTimeout->value, 1);
-    QCOMPARE(minTimeout->second, 0);
+    QCOMPARE(minTimeout->value, 0);
+    QCOMPARE(minTimeout->second, 50000);
     QCOMPARE(QString::fromStdString(fake.lastOperation(OpType::CreateRtu)->text),
              QStringLiteral("/dev/ttyS2"));
 }
@@ -313,7 +313,7 @@ void TestRtuConnection::connectWhileConnectedReplacesContext()
     QVERIFY(adapter->isConnected());
     QCOMPARE(fake.liveContextCount(), 1);
 
-    m_fixture->connectRtu(QStringLiteral("/dev/ttyS5"), 38400, QChar('O'), 8, 2, 2);
+    m_fixture->connectRtu(QStringLiteral("/dev/ttyS5"), 38400, QChar('O'), 8, 2, 2000);
     QVERIFY(adapter->isConnected());
     QCOMPARE(adapter->endpoint(), QStringLiteral("/dev/ttyS5"));
     QCOMPARE(fake.liveContextCount(), 1);

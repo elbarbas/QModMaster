@@ -8,3 +8,4 @@ deploy/
 .vscode
 *.ini
 build-tests-qauto/
+build_tests/

@@ -240,7 +240,7 @@ void MainWindow::showSettings()
     //Show General Settings Dialog
     m_dlgSettings->modbus_connected = m_modbus->isConnected();
     if (m_dlgSettings->exec()==QDialog::Accepted) {
-        QLOG_DEBUG() << "settings_accepted dialog=general timeout_s=" << m_modbusCommSettings->timeOut()
+        QLOG_DEBUG() << "settings_accepted dialog=general timeout_ms=" << m_modbusCommSettings->timeOut()
                      << "max_no_lines=" << m_modbusCommSettings->maxNoOfLines()
                      << "base_addr=" << m_modbusCommSettings->baseAddr()
                      << "endian=" << m_modbusCommSettings->endian();
@@ -805,10 +805,10 @@ void MainWindow::modbusScanCycle(bool value)
 
      //Start-Stop poll timer
      if (value){
-         if (ui->spInterval->value() < m_modbusCommSettings->timeOut().toInt() * 1000 * 2){
+          if (ui->spInterval->value() < m_modbusCommSettings->timeOut().toInt() * 2){
              QLOG_WARN() << "scan_rejected reason=interval_below_minimum interval_ms=" << ui->spInterval->value()
-                         << "timeout_s=" << m_modbusCommSettings->timeOut()
-                         << "required_at_least_ms=" << m_modbusCommSettings->timeOut().toInt() * 1000 * 2;
+                          << "timeout_ms=" << m_modbusCommSettings->timeOut()
+                          << "required_at_least_ms=" << m_modbusCommSettings->timeOut().toInt() * 2;
              // Deselect scan mode; toggled(false) stops polling and restores the UI.
              ui->actionScan->setChecked(false);
              mainWin->showUpInfoBar(tr("Scan rate  should be at least 2 * Timeout."), InfoBar::Error);

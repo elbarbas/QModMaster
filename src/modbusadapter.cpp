@@ -83,7 +83,7 @@ void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int d
     QLOG_DEBUG() << "connect_attempt mode=RTU port=" << port << "baud=" << baud
                  << "parity=" << parity << "data_bits=" << dataBits
                  << "stop_bits=" << stopBits << "slave=" << m_slave
-                 << "timeout_s=" << timeOut;
+                 << "timeout_ms=" << timeOut;
 
     QString line = "Connecting to Serial Port [" + port + "]...";
     const ModbusValidator::Result check = ModbusValidator::validateRtu(
@@ -132,7 +132,7 @@ void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int d
         QLOG_ERROR() << "connect_failed mode=RTU stage=connect port=" << trimmedPort
                      << "baud=" << baud << "parity=" << parity
                      << "data_bits=" << dataBits << "stop_bits=" << stopBits
-                     << "slave=" << m_slave << "timeout_s=" << timeOut
+                     << "slave=" << m_slave << "timeout_ms=" << timeOut
                      << "errno=" << savedErrno
                      << "error=\"" << EUtils::libmodbus_strerror(savedErrno) << '"';
         emit errorOccurred(tr("Connection failed\nCould not connect to serial port."));
@@ -141,9 +141,9 @@ void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int d
     }
 
     modbus_set_error_recovery(m_modbus, MODBUS_ERROR_RECOVERY_PROTOCOL);
-    if (modbus_set_response_timeout(m_modbus, static_cast<uint32_t>(timeOut), 0) == -1) {
+    if (modbus_set_response_timeout(m_modbus, static_cast<uint32_t>(timeOut / 1000), static_cast<uint32_t>((timeOut % 1000) * 1000)) == -1) {
         const int savedErrno = errno;
-        QLOG_WARN() << "connect_warning stage=response_timeout timeout_s=" << timeOut
+        QLOG_WARN() << "connect_warning stage=response_timeout timeout_ms=" << timeOut
                     << "errno=" << savedErrno
                     << "error=\"" << EUtils::libmodbus_strerror(savedErrno) << '"';
     }
@@ -160,7 +160,7 @@ void ModbusAdapter::modbusConnectRTU(QString port, int baud, QChar parity, int d
     QLOG_INFO() << "connected mode=RTU port=" << trimmedPort << "baud=" << baud
                 << "parity=" << parity << "data_bits=" << dataBits
                 << "stop_bits=" << stopBits << "slave=" << m_slave
-                << "timeout_s=" << timeOut;
+                << "timeout_ms=" << timeOut;
 }
 
 void ModbusAdapter::modbusConnectTCP(QString ip, int port, int timeOut)
@@ -168,7 +168,7 @@ void ModbusAdapter::modbusConnectTCP(QString ip, int port, int timeOut)
     modbusDisConnect();
 
     QLOG_DEBUG() << "connect_attempt mode=TCP ip=" << ip << "port=" << port
-                 << "timeout_s=" << timeOut;
+                 << "timeout_ms=" << timeOut;
 
     QString line = "Connecting to IP : " + ip + ":" + QString::number(port);
     const ModbusValidator::Result check = ModbusValidator::validateTcp(ip, port, timeOut);
@@ -188,7 +188,7 @@ void ModbusAdapter::modbusConnectTCP(QString ip, int port, int timeOut)
     if (m_modbus == NULL) {
         const int savedErrno = errno;
         QLOG_ERROR() << "connect_failed mode=TCP stage=create_context ip=" << strippedIP
-                     << "port=" << port << "timeout_s=" << timeOut
+                     << "port=" << port << "timeout_ms=" << timeOut
                      << "errno=" << savedErrno
                      << "error=\"" << EUtils::libmodbus_strerror(savedErrno) << '"';
         emit errorOccurred(tr("Unable to create the libmodbus context."));
@@ -201,7 +201,7 @@ void ModbusAdapter::modbusConnectTCP(QString ip, int port, int timeOut)
         modbus_free(m_modbus);
         m_modbus = NULL;
         QLOG_ERROR() << "connect_failed mode=TCP stage=connect ip=" << strippedIP
-                     << "port=" << port << "timeout_s=" << timeOut
+                     << "port=" << port << "timeout_ms=" << timeOut
                      << "errno=" << savedErrno
                      << "error=\"" << EUtils::libmodbus_strerror(savedErrno) << '"';
         emit errorOccurred(tr("Connection failed\nCould not connect to TCP port."));
@@ -210,9 +210,9 @@ void ModbusAdapter::modbusConnectTCP(QString ip, int port, int timeOut)
     }
 
     modbus_set_error_recovery(m_modbus, MODBUS_ERROR_RECOVERY_PROTOCOL);
-    if (modbus_set_response_timeout(m_modbus, static_cast<uint32_t>(timeOut), 0) == -1) {
+    if (modbus_set_response_timeout(m_modbus, static_cast<uint32_t>(timeOut / 1000), static_cast<uint32_t>((timeOut % 1000) * 1000)) == -1) {
         const int savedErrno = errno;
-        QLOG_WARN() << "connect_warning stage=response_timeout timeout_s=" << timeOut
+        QLOG_WARN() << "connect_warning stage=response_timeout timeout_ms=" << timeOut
                     << "errno=" << savedErrno
                     << "error=\"" << EUtils::libmodbus_strerror(savedErrno) << '"';
     }
@@ -227,7 +227,7 @@ void ModbusAdapter::modbusConnectTCP(QString ip, int port, int timeOut)
     emit errorCleared();
     rawModel->addLine(EUtils::SysTimeStamp() + " - " + line);
     QLOG_INFO() << "connected mode=TCP ip=" << strippedIP << "port=" << port
-                << "timeout_s=" << timeOut;
+                << "timeout_ms=" << timeOut;
 }
 
 void ModbusAdapter::modbusDisConnect()

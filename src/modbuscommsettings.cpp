@@ -413,8 +413,12 @@ void ModbusCommSettings::load(QSettings *s)
     }
     m_baseAddr = readStringValue(s, "Var/BaseAddr", "1");
     {
-        const int timeout = readIntOrDefault(s, "Var/TimeOut", 0);
-        m_timeOut = QString::number(timeout >= 0 ? timeout : 0);
+        int timeout = readIntOrDefault(s, "Var/TimeOut", 1000);
+        if (timeout > 0 && timeout < 50) // legacy seconds
+            timeout *= 1000;
+        if (timeout < 50)
+            timeout = 1000;
+        m_timeOut = QString::number(timeout);
     }
     m_loggingLevel = readBoundedInt(s, "Var/LoggingLevel", 2, 0, 6);
     m_readOutputsBeforeWrite = readBoolValue(s, "Var/ReadOutputsBeforeWrite", true);
@@ -439,7 +443,7 @@ void ModbusCommSettings::load(QSettings *s)
                  << "serial=" << m_serialPortName << "baud=" << m_baud
                  << "ip=" << m_slaveIP << "tcp_port=" << m_TCPPort
                  << "logging_level=" << m_loggingLevel
-                 << "timeout_s=" << m_timeOut;
+                  << "timeout_ms=" << m_timeOut;
 
 }
 
