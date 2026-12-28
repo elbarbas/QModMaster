@@ -1,87 +1,76 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <meta  content="text/html; charset=windows-1252"  http-equiv="content-type">
-    <title>MODBUS_MANUAL</title>
-    <meta  name="description"  content="website description">
-    <meta  name="keywords"  content="website keywords, website keywords">
-    <link  rel="stylesheet"  type="text/css"  href="style/style.css"  title="style">
-  </head>
-  <body>
-    <div  id="main">
-      <div  id="header">
-        <div  id="logo">
-          <div  id="logo_text"> <!-- class="logo_colour", allows you to change the colour of the text -->
-            <h1><a  href="index.html">MODBUS Manual<span  class="logo_colour"></span></a></h1>
-            <h2><br>
-            </h2>
-          </div>
-        </div>
-        <div  id="menubar">
-          <ul  id="menu">
-            <!-- put class="selected" in the li tag for the selected page - to highlight which page you're on -->
-            <li><a  href="index.html">oVERVIEW</a></li>
-            <li><a  href="funcs.html">FUNCs</a></li>
-            <li><a  href="func_descr.html">FUNCs DESCR</a></li>
-            <li><a  href="exceptions.html">EXCEPTIONS</a></li>
-            <li  class="selected"><a  href="links.html">LINKS</a></li>
-          </ul>
-        </div>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Links — MODBUS Manual</title>
+  <meta name="description" content="Reference links for MODBUS specifications, serial standards, and MODBUS software libraries.">
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+  <link rel="stylesheet" href="style/style.css">
+  <script src="js/main.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <div class="header-top">
+        <a class="brand" href="index.html">MODBUS Manual</a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-menu">
+          Menu
+        </button>
       </div>
-      <div  id="site_content">
-        <div  class="sidebar">
-          <!-- insert your sidebar items here -->
-          <h3>Menu</h3>
-          <ul>
-            <li><a  href="#links_modbus">MODBUS</a></li>
-            <li><a  href="#links_prog_libs">Programs - Libs</a></li>
-          </ul>
-          <br>
-        </div>
-        <div  id="content">
-          <!-- insert the page content here -->
-          <h1><br>
-          </h1>
-          <h1> <a  id="links_modbus">MODBUS</a></h1>
-          <ul>
-            <li><a  target="_blank"  href="www.modbus.org">Modbus org</a></li>
-          </ul>
-          <ul>
-            <li>&nbsp;<a  target="_blank"  href="https://en.wikipedia.org/wiki/RS-232">RS-232</a></li>
-          </ul>
-          <ul>
-            <li><a  target="_blank"  href="https://en.wikipedia.org/wiki/RS-485">RS-485</a></li>
-          </ul>
-          <ul>
-            <li><a  target="_blank"  href="https://en.wikipedia.org/wiki/RS-422">RS-422</a></li>
-          </ul>
-          <ul>
-            <li><a  target="_blank"  href="https://en.wikipedia.org/wiki/Transmission_Control_Protocol">TCP
-                Protocol</a>&nbsp; </li>
-          </ul>
-          <h1> <a  id="links_prog_libs">Programs - Libs</a></h1>
-          <ul>
-            <li><a  target="_blank"  href="https://sourceforge.net/projects/qmodmaster/">QModmaster</a></li>
-          </ul>
-          <ul>
-            <li><a  target="_blank"  href="https://sourceforge.net/projects/pymodslave/">pyModSlave</a></li>
-          </ul>
-          <ul>
-            <li><a  target="_blank"  href="http://libmodbus.org/">libmodbus C
-                Library</a></li>
-          </ul>
-          <ul>
-            <li><a  target="_blank"  href="https://github.com/ljean/modbus-tk">modbus-tk
-                Python Library</a></li>
-          </ul>
-          <br>
-          <br>
-        </div>
-      </div>
-      <div  id="footer"> Copyright � textured_industrial | <a  href="http://validator.w3.org/check?uri=referer">HTML5</a>
-        | <a  href="http://jigsaw.w3.org/css-validator/check/referer">CSS</a> |
-        <a  href="http://www.html5webtemplates.co.uk">design from
-          HTML5webtemplates.co.uk</a> </div>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul id="primary-menu" class="nav-list">
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="funcs.html">Functions</a></li>
+          <li><a href="func_descr.html">Function Details</a></li>
+          <li><a href="exceptions.html">Exceptions</a></li>
+          <li><a href="links.html" aria-current="page">Links</a></li>
+        </ul>
+      </nav>
     </div>
-  </body>
+  </header>
+
+  <div class="container layout">
+    <aside class="sidebar">
+      <p class="sidebar-title" id="toc-title">On this page</p>
+      <nav aria-labelledby="toc-title">
+        <ul>
+          <li><a href="#links-modbus">MODBUS</a></li>
+          <li><a href="#links-programs">Programs &amp; libraries</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main id="main-content" class="content" tabindex="-1">
+      <h1>Links</h1>
+
+      <section id="links-modbus" aria-labelledby="links-modbus-title">
+        <h2 id="links-modbus-title">MODBUS</h2>
+        <ul>
+          <li><a href="https://www.modbus.org/">Modbus Organization</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/RS-232">RS-232</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/RS-485">RS-485</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/RS-422">RS-422</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Transmission_Control_Protocol">TCP Protocol</a></li>
+        </ul>
+      </section>
+
+      <section id="links-programs" aria-labelledby="links-programs-title">
+        <h2 id="links-programs-title">Programs &amp; libraries</h2>
+        <ul>
+          <li><a href="https://sourceforge.net/projects/qmodmaster/">QModmaster</a></li>
+          <li><a href="https://sourceforge.net/projects/pymodslave/">pyModSlave</a></li>
+          <li><a href="https://libmodbus.org/">libmodbus C Library</a></li>
+          <li><a href="https://github.com/ljean/modbus-tk">modbus-tk Python Library</a></li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <p>Copyright © pyModSlave | Design from <a href="https://www.html5webtemplates.co.uk/">HTML5 Web Templates</a></p>
+  </footer>
+</body>
 </html>
