@@ -1,0 +1,15 @@
+[deploy] Host: 64-bit Windows x64, 64-bit PowerShell (arch AMD64)
+[deploy] CMake: cmake version 3.30.5
+[deploy] Qt: C:\Qt\6.12.1\mingw_64 (version 6.12.1)
+[deploy] Project version: 1.1.0
+[deploy] Configuring: cmake -S C:\github\QModMaster -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_PREFIX_PATH=C:\Qt\6.12.1\mingw_64
+[deploy] Building
+[deploy] Installing to dist
+[deploy] Copied runtime file: ManModbus
+[deploy] Copied runtime file: qModMaster.ini
+[deploy] Copied runtime file: qModmaster.exe.manifest
+[deploy] Running windeployqt
+[deploy] Using objdump for DLL dependency validation
+[deploy] All DLL dependencies present. (checked 105 dependency entries)
+[deploy] Created ZIP: dist\qModMaster-v1.1.0-win64.zip (26656485 bytes)
+[deploy] Done. Artifact: dist\qModMaster-v1.1.0-win64.zip

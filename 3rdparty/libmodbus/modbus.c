@@ -420,7 +420,7 @@ int _modbus_receive_msg(modbus_t *ctx, uint8_t *msg, msg_type_t msg_type)
 #if defined(_WIN32)
     if (ctx->backend->backend_type != _MODBUS_BACKEND_TYPE_RTU) {
 #endif
-        if (ctx->s < 0 || ctx->s >= FD_SETSIZE) {
+        if (!MODBUS_FD_VALID(ctx->s)) {
             if (ctx->debug) {
                 fprintf(stderr, "ERROR Invalid socket descriptor %d\n", ctx->s);
             }

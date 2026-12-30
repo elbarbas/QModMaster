@@ -22,6 +22,16 @@ typedef int ssize_t;
 
 #include "modbus.h"
 
+/* Validate a socket/descriptor before using it with FD_SET/select.
+ * On Windows a SOCKET is a kernel handle value, not an index into an
+ * fd_set bitmap, so its numeric value is unrelated to FD_SETSIZE. Only
+ * POSIX descriptors must be smaller than FD_SETSIZE. */
+#if defined(_WIN32)
+# define MODBUS_FD_VALID(fd) ((fd) >= 0)
+#else
+# define MODBUS_FD_VALID(fd) ((fd) >= 0 && (fd) < FD_SETSIZE)
+#endif
+
 MODBUS_BEGIN_DECLS
 
 /* It's not really the minimal length (the real one is report slave ID

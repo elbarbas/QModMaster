@@ -307,7 +307,7 @@ static int _connect(int sockfd,
 
         /* Wait to be available in writing */
         FD_ZERO(&wset);
-        if (sockfd >= FD_SETSIZE) {
+        if (!MODBUS_FD_VALID(sockfd)) {
             errno = EINVAL;
             return -1;
         }
@@ -333,6 +333,21 @@ static int _connect(int sockfd,
             return -1;
         }
     }
+#ifdef OS_WIN32
+    if (rc == -1) {
+        /* Map immediate Winsocket connect errors to errno before
+           closesocket() clears WSAGetLastError(). */
+        switch (wsaError) {
+            case WSAECONNREFUSED: errno = ECONNREFUSED; break;
+            case WSAETIMEDOUT:    errno = ETIMEDOUT;    break;
+            case WSAECONNRESET:   errno = ECONNRESET;   break;
+            case WSAEADDRNOTAVAIL: errno = EADDRNOTAVAIL; break;
+            case WSAENETUNREACH:   errno = ENETUNREACH;  break;
+            case WSAEHOSTUNREACH:  errno = EHOSTUNREACH; break;
+            default:               errno = EIO;          break;
+        }
+    }
+#endif
     return rc;
 }
 
@@ -365,7 +380,7 @@ static int _modbus_tcp_connect(modbus_t *ctx)
         return -1;
     }
 
-    if (s >= FD_SETSIZE) {
+    if (!MODBUS_FD_VALID(s)) {
         if (ctx->debug) {
             fprintf(
                 stderr,
@@ -473,7 +488,7 @@ static int _modbus_tcp_pi_connect(modbus_t *ctx)
         if (s < 0)
             continue;
 
-        if (s >= FD_SETSIZE) {
+        if (!MODBUS_FD_VALID(s)) {
             if (ctx->debug) {
                 fprintf(
                     stderr,
@@ -552,7 +567,7 @@ static int _modbus_tcp_flush(modbus_t *ctx)
         tv.tv_sec = 0;
         tv.tv_usec = 0;
         FD_ZERO(&rset);
-        if (ctx->s < 0 || ctx->s >= FD_SETSIZE) {
+        if (!MODBUS_FD_VALID(ctx->s)) {
             errno = EINVAL;
             return -1;
         }
@@ -807,7 +822,7 @@ int modbus_tcp_accept(modbus_t *ctx, int *s)
         return -1;
     }
 
-    if (ctx->s >= FD_SETSIZE) {
+    if (!MODBUS_FD_VALID(ctx->s)) {
         if (ctx->debug) {
             fprintf(
                 stderr,
@@ -855,7 +870,7 @@ int modbus_tcp_pi_accept(modbus_t *ctx, int *s)
         return -1;
     }
 
-    if (ctx->s >= FD_SETSIZE) {
+    if (!MODBUS_FD_VALID(ctx->s)) {
         if (ctx->debug) {
             fprintf(
                 stderr,
@@ -892,7 +907,7 @@ _modbus_tcp_select(modbus_t *ctx, fd_set *rset, struct timeval *tv, int length_t
             }
             /* Necessary after an error */
             FD_ZERO(rset);
-            if (ctx->s < 0 || ctx->s >= FD_SETSIZE) {
+            if (!MODBUS_FD_VALID(ctx->s)) {
                 errno = EINVAL;
                 return -1;
             }
